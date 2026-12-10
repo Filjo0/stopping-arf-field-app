@@ -10,7 +10,11 @@ Empty until the challenge brief is released on the day.
 
 ## Team plan
 
-The team playbook (challenge, research, feature plan, demo script): https://claude.ai/artifact/4DYqrXTGNSbAjNWs4Lw9JN
+- [docs/PLAYBOOK.md](docs/PLAYBOOK.md): challenge, product, feature plan, demo script, AI guidance, day plan. This is a snapshot; the live, editable version is https://claude.ai/artifact/4DYqrXTGNSbAjNWs4Lw9JN.
+- [docs/RESEARCH_REPORT.md](docs/RESEARCH_REPORT.md): full research report with citations.
+- [docs/NEW_CALEDONIA_ANALYSIS.md](docs/NEW_CALEDONIA_ANALYSIS.md): analysis of New Caledonia's open school RHD screening data.
+
+AI coding tools (Claude Code, Codex) should read `docs/PLAYBOOK.md` first for context.
 
 ## Data
 
