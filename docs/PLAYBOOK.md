@@ -109,6 +109,35 @@ Use AI to support the workflow, not to diagnose. Workflow uses are useful and lo
 
 **Offline AI options:** Google ML Kit (OCR), whisper.cpp on Android (speech), Gemma 3n or 4 on-device (summaries, needs about 4 GB RAM). None is validated on Aboriginal English or clinical data.
 
+## Local AI: Qwen4 on the laptop
+
+We run the app's AI on the laptop with Qwen4 35B-A3B through llama.cpp, so it works in airplane mode and no data leaves the community.
+
+**Evidence:** in an earlier project, the model extracted 25 full-text USGS volcano bulletins into 5 coded fields each, at temperature zero. It got **123 of 125** fields exactly right (Gemma 4 e4b: 119/125). This was our own test on volcano bulletins, not clinical data: present it that way.
+
+**Setup:**
+
+- A llama.cpp `llama-server` serving an OpenAI-compatible API on `http://127.0.0.1:18089/v1/chat/completions`.
+- The app calls one AI interface. Changing the base URL switches between local Qwen, the lighter Gemma 4 e4b, and a cloud model.
+- Temperature 0 and a fixed JSON output schema for every extraction call.
+
+**Uses in the app:**
+
+| Use | Input | Output | Human step |
+| --- | --- | --- | --- |
+| Field extraction | Free-text notes or a lab report | Coded fields (result, lesion type, dates) | Confirm before saving |
+| Validation explainer | A record that fails a rule | A plain-language reason and a fix | Edit the record |
+| Community summary | Computed counts only | A short strengths-based paragraph | Review before sharing |
+| Coordinator questions | A plain-English question | A call to a fixed query, then the answer with its query shown | Read-only |
+
+**Limits:**
+
+- Probably text-only: read the Liat screen with a vision model or ML Kit instead.
+- A 35B model needs a lot of memory. Test speed on the demo laptop; Gemma 4 e4b is the fallback.
+- Never let it produce the statistics or a diagnosis. Python computes the numbers.
+
+**Pitch line:** "This AI runs on the clinic laptop. In airplane mode, no patient data leaves the community."
+
 ## The acQuire edge: GIM Suite patterns
 
 Most of the GIM Suite pattern transfers directly: offline capture with validation, lab import with a dry run, QC pass/fail, and approval before release.
