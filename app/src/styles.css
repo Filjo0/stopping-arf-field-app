@@ -27,3 +27,11 @@
 .workspace-frame{width:100%;height:calc(100dvh - 46px);border:0}
 .workspace-frame:not([hidden]){display:block}
 @media(max-width:780px){.workspaces strong,.workspaces span{display:none}.workspaces a{font-size:12px;padding:8px}}
+
+.season-finding{padding:17px 19px;margin:18px 0;background:#edf6ef;border-left:3px solid var(--green);border-radius:4px 14px 14px 4px}
+.season-finding h3{margin:7px 0;font-size:18px;letter-spacing:-.4px}
+.season-finding p{line-height:1.55;margin:8px 0;color:#38564d}
+.season-finding summary{font-weight:600;cursor:pointer;color:var(--green)}
+.season-bar{display:grid;grid-template-columns:30px 1fr 45px;align-items:center;gap:10px;font-size:12px;margin:5px 0;font-variant-numeric:tabular-nums}
+.season-bar i{display:block;background:#27775e;height:7px;border-radius:5px}
+.season-bar b{text-align:right}

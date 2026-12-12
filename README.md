@@ -4,6 +4,21 @@ Strep A surveillance and care-pathway dashboard for community-controlled health 
 
 ## Start here
 
+**[Open the public demo](https://filjo0.github.io/stopping-arf-field-app/)** · [Clinic & impact](https://filjo0.github.io/stopping-arf-field-app/#clinic) · [Early warning](https://filjo0.github.io/stopping-arf-field-app/#warning)
+
+Under Explore & plan, expand **See monthly demand and climate limits**. Across 24 synthetic tropical communities the model estimates 2.3 times as many tests in February as in August. The network shows no detectable seasonal change in positivity (p = 0.901). The data have no weather measurements. Use this pattern to discuss staffing and supplies, without attributing changes to rainfall.
+
+The public site serves precomputed synthetic aggregates. Custom intervention dates and local AI drafting require the local version. Approvals stay in the browser. Use synthetic examples only.
+
+To rebuild the static demo from the repository root after installing dependencies and refreshing both reports, run the following commands. Publish only the contents of app/pages-build on the gh-pages branch.
+
+```sh
+python app/export_demo.py
+npm --prefix app run build -- --mode pages --outDir pages-build
+python -c "import shutil; shutil.copytree('app/pages-data','app/pages-build/data',dirs_exist_ok=True); shutil.copy('surveillance/out/dashboard.html','app/pages-build/clinic.html'); shutil.copy('early-warning/out/index.html','app/pages-build/early-warning.html')"
+```
+
+
 **Integrated demo** — Launch Fieldwork below and open [the local app](http://127.0.0.1:8765/). Explore & plan shows the map and service trends. Clinic & impact opens the care pathway and rollout comparison. Early warning separates changes in testing volume from changes in positivity. Approved summaries opens a reviewed community export. There is no individual inbox or roster.
 
 **Offline fallback** — Download the raw [Clinic & impact HTML](surveillance/out/dashboard.html) and [Early warning HTML](early-warning/out/index.html) and open each saved file in a browser. No build is required. Only optional AI drafting needs a running local model.

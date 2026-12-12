@@ -32,3 +32,5 @@ Thumbs.db
 app/.local/
 .pytest_cache/
 *.tsbuildinfo
+app/pages-data/
+app/pages-build/
