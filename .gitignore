@@ -27,3 +27,8 @@ Thumbs.db
 # Local DuckDB database built from model/model.sql
 *.duckdb
 *.duckdb.wal
+
+# Local result-replay state and Python/test caches
+app/.local/
+.pytest_cache/
+*.tsbuildinfo

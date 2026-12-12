@@ -6,6 +6,12 @@ It answers: what are we seeing, can we trust the numbers, are people getting tim
 
 ## Status
 
+The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, person histories, and simulated result import.
+
+From the repo root, build with `npm.cmd --prefix app install` and `npm.cmd --prefix app run build`, then run `uv run --with-requirements app/requirements.txt python app/server.py`. Open **http://127.0.0.1:8765**. Use `npm` instead of `npm.cmd` outside Windows.
+
+This is a local synthetic-data demonstration, not an authenticated clinical system. It does not diagnose, triage, or predict individual disease risk.
+
 - **Run the demo:** open [surveillance/out/dashboard.html](surveillance/out/dashboard.html) in a browser. It is one self-contained file and works offline. It opens on the **Clinic view** (care pathway, time to treatment, approved read-out); the other tabs are Matthew's early-warning engine (testing surge vs rising positivity), scenario tests, evaluation, burden limits and data quality. To rebuild it: see [surveillance/README.md](surveillance/README.md).
 - **Clinic view:** built from [briefs/CLINIC_VIEW.md](briefs/CLINIC_VIEW.md); data from `surveillance/gas_surveillance/pathway.py`, checked by `surveillance/tests/test_pathway.py`.
 - **Shared data model:** [model/model.sql](model/model.sql), documented in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
