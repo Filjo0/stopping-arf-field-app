@@ -5,13 +5,13 @@ Strep A surveillance and care-pathway dashboard for community-controlled health 
 ## Start here
 
 1. **Offline dashboard** — Download [dashboard.html](surveillance/out/dashboard.html) and open the saved file in a browser. Clinic view starts with NT Region A, September–November 2025. Select **Did rapid testing help?** to compare the September 2023 rollout with later adopters. **How well it works** shows simulated alarms. Only optional AI drafting uses a local model.
-2. **Fieldwork** — [Start the local map and analyser demo](app/README.md). Public health opens with aggregate data. To try the inbox select Clinic nurse / AHP and choose a clinic marked “replay”. [Who can see what](docs/PLAYBOOK.md#who-can-see-what) describes all four role previews.
+2. **Fieldwork** - [Start the local aggregate workspace](app/README.md). Explore intervention comparisons, seasonal preparedness and quality flags, or open approved community summaries. Individual record and inbox views are unavailable.
 
 The two demos use different cutoffs. Fieldwork replays from 31 October 2025. Clinic view covers visits through 15 December and weekly monitoring through 14 December. Thirty unresolved instrument results have valid laboratory fallbacks, leaving zero unresolved across both routes in the full synthetic dataset.
 
 ## Fieldwork setup
 
-The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, person histories, and simulated result import.
+The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, seasonal comparisons, and area-level care aggregates.
 
 From the repo root, build with `npm.cmd --prefix app install` and `npm.cmd --prefix app run build`, then run `uv run --with-requirements app/requirements.txt python app/server.py`. Open **http://127.0.0.1:8765**. Use `npm` instead of `npm.cmd` outside Windows.
 

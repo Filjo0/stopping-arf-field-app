@@ -37,7 +37,7 @@ def rows(con, sql, params=None):
 
 def median(values):
     values = [float(v) for v in values if v is not None and v != ""]
-    return round(statistics.median(values), 1) if values else None
+    return round(statistics.median(values), 1) if len(values)>=5 else None
 
 
 def age_at(dob, day):
@@ -407,31 +407,15 @@ def handler(store):
             url=urlparse(self.path); q={k:v[0] for k,v in parse_qs(url.query).items()}
             try:
                 with store.lock:
-                    # Demo roles are user-selected, not authenticated identities.
-                    role=self.headers.get('X-Demo-Role','public')
-                    clinic=self.headers.get('X-Demo-Clinic','')
-                    nurse=role=='nurse' and clinic in store.communities
-                    if url.path=='/api/flags' and role=='coordinator':
-                        return self.send_json(store.flags())
-                    if url.path=='/api/bootstrap' and role in ('public','nurse'):
-                        data=store.bootstrap()
-                        inbox=store.clinic_inbox(clinic) if nurse else []
-                        data.update(received=0,inboxCount=sum(i['status']!='received' for i in inbox))
-                        if role=='nurse':
-                            data['replayClinics']=sorted({i['communityId'] for i in store.inbox() if store.people.get(i['personId'],{}).get('community_id')==i['communityId']})
-                        return self.send_json(data)
+                    if url.path=='/api/bootstrap': return self.send_json(store.bootstrap())
                     if url.path=='/api/geometry': return self.send_json(store.geometry)
-                    if url.path=='/api/summary' and role in ('public','nurse'):
-                        report=store.summary(**{k:q[k] for k in ['state','community','period'] if k in q})
-                        return self.send_json(report if nurse and q.get('community')==clinic else public_summary(report))
-                    if nurse and url.path=='/api/people' and q.get('community')==clinic:
-                        return self.send_json(store.person_rows(**{k:q[k] for k in ['community','q','result','condition','followup','sort','page'] if k in q}))
-                    if nurse and url.path.startswith('/api/person/'):
-                        ident=url.path.rsplit('/',1)[1]
-                        if store.people.get(ident,{}).get('community_id')==clinic:
-                            return self.send_json(store.person(ident))
-                    if nurse and url.path=='/api/inbox':
-                        return self.send_json(store.clinic_inbox(clinic))
+                    if url.path=='/api/summary': return self.send_json(public_summary(store.summary(**{k:q[k] for k in ['state','community','period'] if k in q})))
+                    if url.path=='/api/planning':
+                        from planning import planning
+                        return self.send_json(planning(store,**{k:q[k] for k in ['state','community','intervention','outcome','window','start'] if k in q}))
+                    if url.path=='/api/people': return self.send_json({'error':'Individual records are not available'},404)
+                    if url.path.startswith('/api/person/'): return self.send_json({'error':'Individual records are not available'},404)
+                    if url.path=='/api/inbox': return self.send_json({'error':'Individual records are not available'},404)
                 if url.path.startswith('/api/'): return self.send_json({'error':'Unknown endpoint'},404)
                 root=(ROOT/'app/dist').resolve(); file=(root/url.path.lstrip('/')).resolve()
                 if not file.is_relative_to(root): return self.send_json({'error':'Invalid path'},400)
@@ -454,14 +438,8 @@ def handler(store):
                 if length>8192: raise ValueError('Request too large')
                 data=json.loads(self.rfile.read(length) or b'{}')
                 with store.lock:
-                    clinic=self.headers.get('X-Demo-Clinic','')
-                    if self.headers.get('X-Demo-Role')!='nurse' or clinic not in store.communities:
-                        return self.send_json({'error':'Choose a clinic role'},403)
-                    if self.path=='/api/receive':
-                        if not any(i['testId']==data['testId'] for i in store.clinic_inbox(clinic)):
-                            return self.send_json({'error':'Outside selected clinic'},403)
-                        return self.send_json(store.receive(data['testId'],data['messageId']))
-                    if self.path=='/api/reset': return self.send_json(store.reset(clinic))
+                    if self.path=='/api/receive': return self.send_json({'error':'Individual imports are not available'},404)
+                    if self.path=='/api/reset': return self.send_json({'error':'Replay is internal only'},404)
                 self.send_json({'error':'Unknown endpoint'},404)
             except (ValueError,KeyError,TypeError) as error: self.send_json({'error':str(error)},400)
     return Handler
