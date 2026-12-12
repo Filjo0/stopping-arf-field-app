@@ -1,10 +1,10 @@
-# SToPPING ARF field app
+# StreapAhead
 
 Strep A surveillance and care-pathway dashboard for community-controlled health services, built on synthetic point-of-care testing data at the Hack for Hearts hackathon (AI Disrupt Summit, Perth, 12 December 2026).
 
 ## Start here
 
-**[Open the public demo](https://filjo0.github.io/stopping-arf-field-app/)** · [Clinic & impact](https://filjo0.github.io/stopping-arf-field-app/#clinic) · [Early warning](https://filjo0.github.io/stopping-arf-field-app/#warning)
+**[Open the 24-hour public demo](https://filjo0.github.io/stopping-arf-field-app/)** · [Clinic & impact](https://filjo0.github.io/stopping-arf-field-app/#clinic) · [Early warning](https://filjo0.github.io/stopping-arf-field-app/#warning)
 
 Under Explore & plan, expand **See monthly demand and climate limits**. Across 24 synthetic tropical communities the model estimates 2.3 times as many tests in February as in August. The network shows no detectable seasonal change in positivity (p = 0.901). The data have no weather measurements. Use this pattern to discuss staffing and supplies, without attributing changes to rainfall.
 
@@ -19,17 +19,17 @@ python -c "import shutil; shutil.copytree('app/pages-data','app/pages-build/data
 ```
 
 
-**Integrated demo** — Launch Fieldwork below and open [the local app](http://127.0.0.1:8765/). Explore & plan shows the map and service trends. Clinic & impact opens the care pathway and rollout comparison. Early warning separates changes in testing volume from changes in positivity. Approved summaries opens a reviewed community export. There is no individual inbox or roster.
+**Integrated demo** — Launch StreapAhead below and open [the local app](http://127.0.0.1:8765/). Explore & plan shows the map and service trends. Clinic & impact opens the care pathway and rollout comparison. Early warning separates changes in testing volume from changes in positivity. Approved summaries opens a reviewed community export. There is no individual inbox or roster.
 
 **Offline fallback** — Download the raw [Clinic & impact HTML](surveillance/out/dashboard.html) and [Early warning HTML](early-warning/out/index.html) and open each saved file in a browser. No build is required. Only optional AI drafting needs a running local model.
 
 Start with NT Region A, September–November 2025. Of 70 positive visits, 44 had same-day treatment recorded. Under **Did rapid testing help?**, compare September 2023 starters with later adopters. The difference in changes was +38.3 percentage points, an association in synthetic data. Under **How well it works**, the regional alarm figures are simulated.
 
-The two demos use different cutoffs. Fieldwork replays from 31 October 2025. Clinic view covers visits through 15 December and weekly monitoring through 14 December. Thirty unresolved instrument results have valid laboratory fallbacks, leaving zero unresolved across both routes in the full synthetic dataset.
+The two demos use different cutoffs. StreapAhead replays from 31 October 2025. Clinic view covers visits through 15 December and weekly monitoring through 14 December. Thirty unresolved instrument results have valid laboratory fallbacks, leaving zero unresolved across both routes in the full synthetic dataset.
 
-## Fieldwork setup
+## StreapAhead setup
 
-The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, seasonal comparisons, and area-level care aggregates.
+The map-first **StreapAhead** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, seasonal comparisons, and area-level care aggregates.
 
 Run these commands from the repository root with Node.js, npm and uv installed. Use npm.cmd on Windows if PowerShell blocks npm.
 

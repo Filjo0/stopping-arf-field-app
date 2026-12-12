@@ -1,4 +1,4 @@
-# Fieldwork — Strep A observatory
+# StreapAhead — Strep A observatory
 
 A local map-first prototype: Australia → state → community → person. Built with React, TypeScript, D3 Geo, and the shared DuckDB model. It needs no map tiles, external fonts, hosted APIs, or AI inference to operate.
 
