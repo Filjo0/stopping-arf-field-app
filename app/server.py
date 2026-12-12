@@ -37,7 +37,7 @@ def rows(con, sql, params=None):
 
 def median(values):
     values = [float(v) for v in values if v is not None and v != ""]
-    return round(statistics.median(values), 1) if values else None
+    return round(statistics.median(values), 1) if len(values)>=5 else None
 
 
 def age_at(dob, day):
@@ -365,9 +365,12 @@ def handler(store):
                     if url.path=='/api/bootstrap': return self.send_json(store.bootstrap())
                     if url.path=='/api/geometry': return self.send_json(store.geometry)
                     if url.path=='/api/summary': return self.send_json(store.summary(**{k:q[k] for k in ['state','community','period'] if k in q}))
-                    if url.path=='/api/people': return self.send_json(store.person_rows(**{k:q[k] for k in ['community','q','result','condition','followup','sort','page'] if k in q}))
-                    if url.path.startswith('/api/person/'): return self.send_json(store.person(url.path.rsplit('/',1)[1]))
-                    if url.path=='/api/inbox': return self.send_json(store.inbox())
+                    if url.path=='/api/planning':
+                        from planning import planning
+                        return self.send_json(planning(store,**{k:q[k] for k in ['state','community','intervention','outcome','window','start'] if k in q}))
+                    if url.path=='/api/people': return self.send_json({'error':'Individual records are not available'},404)
+                    if url.path.startswith('/api/person/'): return self.send_json({'error':'Individual records are not available'},404)
+                    if url.path=='/api/inbox': return self.send_json({'error':'Individual records are not available'},404)
                 if url.path.startswith('/api/'): return self.send_json({'error':'Unknown endpoint'},404)
                 root=(ROOT/'app/dist').resolve(); file=(root/url.path.lstrip('/')).resolve()
                 if not file.is_relative_to(root): return self.send_json({'error':'Invalid path'},400)
@@ -390,7 +393,7 @@ def handler(store):
                 if length>8192: raise ValueError('Request too large')
                 data=json.loads(self.rfile.read(length) or b'{}')
                 with store.lock:
-                    if self.path=='/api/receive': return self.send_json(store.receive(data['testId'],data['messageId']))
+                    if self.path=='/api/receive': return self.send_json({'error':'Individual imports are not available'},404)
                     if self.path=='/api/reset': return self.send_json(store.reset())
                 self.send_json({'error':'Unknown endpoint'},404)
             except (ValueError,KeyError,TypeError) as error: self.send_json({'error':str(error)},400)

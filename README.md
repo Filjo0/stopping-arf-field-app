@@ -6,7 +6,7 @@ It answers: what are we seeing, can we trust the numbers, are people getting tim
 
 ## Status
 
-The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, person histories, and simulated result import.
+The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, seasonal comparisons, and area-level care aggregates.
 
 From the repo root, build with `npm.cmd --prefix app install` and `npm.cmd --prefix app run build`, then run `uv run --with-requirements app/requirements.txt python app/server.py`. Open **http://127.0.0.1:8765**. Use `npm` instead of `npm.cmd` outside Windows.
 
