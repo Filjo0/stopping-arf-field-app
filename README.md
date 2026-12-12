@@ -1,12 +1,14 @@
 # SToPPING ARF field app
 
-A partner app for field teams doing point-of-care Strep A testing in remote communities. Built at the Hack for Hearts hackathon (AI Disrupt Summit, Perth, 12 December 2026).
+Strep A surveillance and care-pathway dashboard for community-controlled health services, built on synthetic point-of-care testing data at the Hack for Hearts hackathon (AI Disrupt Summit, Perth, 12 December 2026).
 
-The app links each skin-sore swab's rapid Roche cobas Liat result to its lab culture result. It flags missing and disagreeing pairs, and turns results into follow-up tasks. It works offline.
+It answers: what are we seeing, can we trust the numbers, are people getting timely care, is point-of-care testing making a difference, and what needs a person's attention. It separates more testing from more infection, runs offline, and every shared read-out is approved by a person.
 
 ## Status
 
-Empty until the challenge brief is released on the day.
+- **Surveillance dashboard (Matthew):** two-channel early warning that tells a testing surge from rising positivity, with forecasts, burden limits and data-quality checks. Currently on branch `GAS-Early-Warning-&-Disease-Intelligence`, folder `surveillance/`; see its README to run it.
+- **Clinic view (in progress):** care-pathway funnel, time to treatment and an approved plain-English read-out. Brief: [briefs/CLINIC_VIEW.md](briefs/CLINIC_VIEW.md).
+- **Shared data model:** [model/model.sql](model/model.sql), documented in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
 
 ## Team plan
 
@@ -20,4 +22,4 @@ AI coding tools (Claude Code, Codex) should read `docs/PLAYBOOK.md` first for co
 
 ## Data
 
-Only the synthetic dataset provided by the organisers is used. No real patient data. Keep data files out of git (see `.gitignore`) unless the organisers say otherwise.
+Only the synthetic dataset provided by the organisers is used. No real patient data. The organisers' synthetic dataset (Interfuze, CC BY-NC 4.0) is in [strep-a-synthetic/](strep-a-synthetic/). Map outlines: ABS ASGS 2021, CC BY 4.0.
