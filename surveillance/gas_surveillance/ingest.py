@@ -123,8 +123,12 @@ def load(data_dir: str | Path, first_week: str = "2023-01-02", last_week: str = 
     _check(qa, "Presentations", int(len(t)), f"{t.visit_date.min():%d %b %Y} to {t.visit_date.max():%d %b %Y}.")
     _check(qa, "Presentations with no test", int((~t.tested).sum()),
            "Not eligible for a test. These people are invisible to positivity.", "info")
-    _check(qa, "Tests with no valid final result", int((t.tested & ~t.valid).sum()),
-           "Invalid after a repeat. Excluded from positivity, counted as a quality signal.", "warn")
+    invalid = t.tested & ~t.valid
+    missing_both = invalid & ~t.lab_culture_result.isin([POSITIVE, NEGATIVE])
+    _check(qa, "Unresolved instrument results before laboratory fallback", int((invalid & t.test_type.eq("PoCT")).sum()),
+           "Excluded from positivity. A separate laboratory comparator can resolve the episode.", "warn")
+    _check(qa, "Unresolved after checking both test and laboratory results", int(missing_both.sum()),
+           "Neither route has a valid result.", "warn" if missing_both.any() else "ok")
     late = t[(t.visit_date >= t.poct_start_date) & (t.poct_available == "No")]
     _check(qa, "Visits after PoCT start recorded as PoCT unavailable", int(len(late)),
            "Possible device downtime or a recording error.", "warn" if len(late) else "ok")

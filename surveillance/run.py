@@ -70,9 +70,9 @@ def unit_records(ids, names, meta, n, y, active, mu, p0, p_bar, h, weeks, mon, p
 
 def build_html(payload: str) -> None:
     """Embed the results into the template. The dashboard is one self-contained file."""
-    html = (HERE / "dashboard_template.html").read_text().replace("/*__DATA__*/null", payload.replace("</", "<\\/"))
+    html = (HERE / "dashboard_template.html").read_text(encoding="utf-8").replace("/*__DATA__*/null", payload.replace("</", "<\\/"))
     target = HERE / "out" / "dashboard.html"
-    target.write_text(html)
+    target.write_text(html, encoding="utf-8")
     print(f"wrote {target} ({len(html) / 1e6:.1f} MB)")
 
 
@@ -83,7 +83,10 @@ def main() -> None:
     ap.add_argument("--html-only", action="store_true", help="rebuild the dashboard from the existing results.json")
     args = ap.parse_args()
     if args.html_only:
-        build_html((HERE / "out" / "results.json").read_text())
+        payload = (HERE / "out" / "results.json").read_text(encoding="utf-8")
+        if "clinic" not in json.loads(payload):
+            ap.error("Missing Clinic data. Run without --html-only to regenerate results.json.")
+        build_html(payload)
         return
     reps = 300 if args.quick else 1500
     warnings.filterwarnings("ignore")
@@ -210,7 +213,7 @@ def main() -> None:
     out = HERE / "out"; out.mkdir(exist_ok=True)
     results["clinic"] = pathway.build(args.data)   # visit-level rows for the Clinic view tab
     payload = json.dumps(results, separators=(",", ":"), default=lambda o: o.item() if hasattr(o, "item") else str(o))
-    (out / "results.json").write_text(payload)
+    (out / "results.json").write_text(payload, encoding="utf-8")
     print(f"wrote {out / 'results.json'}")
     build_html(payload)
 
