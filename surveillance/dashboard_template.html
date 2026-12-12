@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strep A surveillance and early warning</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --border: rgba(11,11,11,0.10); --wash: rgba(11,11,11,0.04);
+  --obs: #257de0; --exp: #666666; --band: rgba(37,125,224,0.10); --alt: #f47230;
+  --st-normal: #0aac23; --st-testing: #5f7d95; --st-insufficient: #8d8d8d; --st-increasing: #fbb315; --st-outbreak: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05);
+    --obs: #338ced; --exp: #9c9c9c; --band: rgba(51,140,237,0.14); --alt: #e76624;
+    --st-testing: #7f9bb1; --st-insufficient: #7a7a7a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; position: sticky; top: 0; z-index: 5; }
+h1 { font-size: 18px; margin: 0; font-weight: 650; }
+h2 { font-size: 15px; margin: 0 0 8px; font-weight: 650; }
+h3 { font-size: 13px; margin: 0 0 4px; font-weight: 650; }
+p { margin: 0 0 8px; }
+.sub { color: var(--ink2); font-size: 12.5px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.tag { border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
+.tag.sim { border-color: var(--st-outbreak); color: var(--ink); font-weight: 600; }
+nav { display: flex; gap: 2px; margin-top: 10px; flex-wrap: wrap; }
+nav button { border: 0; background: none; color: var(--ink2); padding: 6px 12px; font: inherit; border-radius: 6px; cursor: pointer; }
+nav button[aria-selected="true"] { background: var(--wash); color: var(--ink); font-weight: 600; }
+main { padding: 16px 20px 40px; max-width: 1280px; margin: 0 auto; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+.controls { margin-bottom: 12px; }
+.controls label { color: var(--ink2); font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); color: var(--ink2); padding: 5px 10px; font: inherit; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+input[type=range] { width: 260px; }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.tile[aria-pressed="true"] { outline: 2px solid var(--ink); }
+.tile .num { font-size: 26px; font-weight: 650; line-height: 1.1; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+.ico { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; flex: none; }
+.ico.s3 { color: #0b0b0b; }
+.grid2 { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 12px; align-items: start; }
+.list { max-height: 78vh; overflow: auto; padding: 6px; }
+.list h3 { padding: 8px 8px 2px; color: var(--ink2); font-weight: 600; }
+.unit { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 6px 8px; border-radius: 6px; cursor: pointer; text-align: left; }
+.unit:hover { background: var(--wash); }
+.unit[aria-current="true"] { background: var(--wash); font-weight: 600; }
+.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.answers .q { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+.answers .q.wide { grid-column: 1 / -1; }
+.q .k { color: var(--ink2); font-size: 12px; margin-bottom: 2px; }
+.q ul { margin: 4px 0 0; padding-left: 18px; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.charts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.viz { position: relative; }
+.viz svg { display: block; width: 100%; height: auto; overflow: visible; }
+.viz text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.ln { height: 2px; vertical-align: 3px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; white-space: nowrap; z-index: 3; }
+.tip b { font-weight: 650; }
+.tip .h { color: var(--ink2); margin-bottom: 2px; }
+details { margin-top: 4px; }
+details summary { color: var(--ink2); font-size: 12px; cursor: pointer; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink2); font-weight: 600; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.stat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.stat .card { margin: 0; }
+.stat .v { font-size: 24px; font-weight: 650; }
+.strip { display: flex; gap: 2px; margin: 4px 0; }
+.strip span { flex: 1; height: 18px; border-radius: 2px; }
+.note { border-left: 3px solid var(--axis); padding: 4px 10px; color: var(--ink2); font-size: 12.5px; margin: 8px 0; }
+.hide { display: none; }
+@media (max-width: 900px) { .grid2, .charts, .charts3, .answers { grid-template-columns: minmax(0, 1fr); } .tiles, .stat { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <h1>Strep A surveillance and early warning</h1>
+      <div class="sub">Separates a real change in infection from a change in testing. Decision support for public health review, not a diagnosis.</div>
+    </div>
+    <div class="row"><span class="tag sim">Synthetic data</span><span class="tag" id="gen"></span></div>
+  </div>
+  <nav role="tablist" id="tabs"></nav>
+</header>
+<main>
+  <section id="tab-situation">
+    <div class="row controls">
+      <div class="seg" id="level"><button data-v="communities" aria-pressed="true">Communities</button><button data-v="regions" aria-pressed="false">Regions</button></div>
+      <label>Week of <b id="weekLabel" style="color:var(--ink);min-width:86px"></b><input type="range" id="week" min="0" step="1" aria-label="Week shown"></label>
+      <label><input type="checkbox" id="suppress" checked> Hide counts under 5</label>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid2">
+      <div class="card list" id="list"></div>
+      <div id="detail"></div>
+    </div>
+  </section>
+  <section id="tab-scenario" class="hide"></section>
+  <section id="tab-evaluation" class="hide"></section>
+  <section id="tab-burden" class="hide"></section>
+  <section id="tab-quality" class="hide"></section>
+</main>
+<script>
+const DATA = /*__DATA__*/null;
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+};
+const svg = (tag, attrs = {}) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+const pct = v => v == null || isNaN(v) ? 'n/a' : Math.round(v * 100) + '%';
+const fmtDate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtMonth = s => new Date(s + '-01T00:00:00').toLocaleDateString('en-AU', { month: 'short', year: '2-digit' });
+const P = DATA.meta.params;
+const STATUS = [
+  { label: 'Normal activity', icon: '✓', color: 'var(--st-normal)' },
+  { label: 'More testing, positivity stable', icon: '+', color: 'var(--st-testing)' },
+  { label: 'Insufficient surveillance coverage', icon: '?', color: 'var(--st-insufficient)' },
+  { label: 'Increasing observed burden', icon: '↗', color: 'var(--st-increasing)' },
+  { label: 'Potential outbreak', icon: '!', color: 'var(--st-outbreak)' },
+];
+const chip = (code, withLabel = true) => el('span', { class: 'chip' },
+  el('span', { class: 'ico s' + code, style: `background:${STATUS[code].color}`, text: STATUS[code].icon, 'aria-hidden': 'true' }),
+  withLabel ? el('span', { text: STATUS[code].label }) : el('span', { class: 'hide', text: STATUS[code].label }));
+const state = { level: 'communities', week: DATA.meta.weeks.length - 1, unit: null, filter: null, suppress: true, scenario: 'testing_surge', evalLevel: 'community' };
+const small = v => state.suppress && state.level === 'communities' && v > 0 && v < 5;
+const count = v => small(v) ? 'under 5' : String(v);
+
+/* ---------- one chart function: bars, lines, dots with intervals, reference lines ---------- */
+function chart(host, o) {
+  host.classList.add('viz'); host.replaceChildren();
+  const W = o.width || 640, H = o.height || 190, m = { l: 38, r: 10, t: 8, b: 22 };
+  const n = o.labels.length, bw = (W - m.l - m.r) / n;
+  const vals = o.series.flatMap(s => [...s.values, ...(s.hi || [])]).concat((o.hlines || []).map(h => h.y)).filter(v => v != null);
+  let max = o.yMax || Math.max(1e-9, ...vals) * 1.08;
+  const step = (() => { const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= raw); })();
+  if (!o.yMax) max = Math.ceil(max / step) * step;
+  const x = i => m.l + bw * (i + 0.5), y = v => H - m.b - (v / max) * (H - m.t - m.b);
+  const yf = o.yFmt || (v => +v.toFixed(2));
+  if (o.series.length > 1 || o.hlines) {
+    const lg = el('div', { class: 'legend' });
+    o.series.forEach(s => lg.append(el('span', {}, el('i', { class: s.type === 'bar' ? '' : 'ln', style: `background:${s.color}` }), s.name)));
+    (o.hlines || []).forEach(h => lg.append(el('span', {}, el('i', { class: 'ln', style: `background:${h.color || 'var(--axis)'}` }), h.label)));
+    host.append(lg);
+  }
+  const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.title || 'chart' });
+  if (o.band) g.append(svg('rect', { x: m.l + bw * o.band.from, y: m.t, width: bw * (o.band.to - o.band.from), height: H - m.t - m.b, fill: 'var(--band)' }));
+  for (let v = 0; v <= max + 1e-9; v += step) {
+    g.append(svg('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+    const t = svg('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = yf(v); g.append(t);
+  }
+  const every = o.xEvery || Math.ceil(n / 9);
+  o.labels.forEach((lb, i) => { if (i % every === 0) { const t = svg('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }); t.textContent = lb; g.append(t); } });
+  (o.hlines || []).forEach(h => g.append(svg('line', { x1: m.l, x2: W - m.r, y1: y(h.y), y2: y(h.y), stroke: h.color || 'var(--axis)', 'stroke-width': 1.5 })));
+  o.series.forEach(s => {
+    if (s.type === 'bar') {
+      const w = Math.max(2, Math.min(24, bw - 2));
+      s.values.forEach((v, i) => {
+        if (v == null || v <= 0) return;
+        const hid = s.count && small(v), vv = hid ? 2.5 : v, top = y(vv), h = y(0) - top, r = Math.min(4, w / 2, h);
+        g.append(svg('path', { d: `M${x(i) - w / 2},${y(0)}V${top + r}q0,${-r} ${r},${-r}H${x(i) + w / 2 - r}q${r},0 ${r},${r}V${y(0)}Z`, fill: s.color, opacity: hid ? 0.35 : 1 }));
+      });
+    } else if (s.type === 'line') {
+      let d = '', pen = false;
+      s.values.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i) + ',' + y(v); pen = true; });
+      g.append(svg('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    } else {
+      s.values.forEach((v, i) => {
+        if (v == null) return;
+        if (s.lo) g.append(svg('line', { x1: x(i), x2: x(i), y1: y(Math.min(max, s.hi[i])), y2: y(s.lo[i]), stroke: s.color, 'stroke-width': 1.5, opacity: 0.45 }));
+        g.append(svg('circle', { cx: x(i), cy: y(v), r: 4, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2 }));
+      });
+    }
+  });
+  if (o.marker != null) g.append(svg('line', { x1: x(o.marker), x2: x(o.marker), y1: m.t, y2: H - m.b, stroke: 'var(--ink)', 'stroke-width': 1, opacity: 0.5 }));
+  const hair = svg('line', { y1: m.t, y2: H - m.b, stroke: 'var(--ink2)', 'stroke-width': 1, visibility: 'hidden' }); g.append(hair);
+  const hit = svg('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }); g.append(hit);
+  host.append(g);
+  const tip = el('div', { class: 'tip' }); host.append(tip);
+  const show = s => (v, i) => v == null ? 'n/a' : (s.count && small(v) ? 'under 5' : (s.fmt || yf)(v, i));
+  hit.addEventListener('pointermove', ev => {
+    const box = g.getBoundingClientRect(), px = (ev.clientX - box.left) / box.width * W;
+    const i = Math.max(0, Math.min(n - 1, Math.floor((px - m.l) / bw)));
+    hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i)); hair.setAttribute('visibility', 'visible');
+    tip.replaceChildren(el('div', { class: 'h', text: (o.tipLabels || o.labels)[i] }));
+    o.series.forEach(s => tip.append(el('div', {}, el('b', { text: show(s)(s.values[i], i) }), ' ' + s.name)));
+    tip.style.display = 'block';
+    const left = x(i) / W * box.width;
+    tip.style.left = Math.min(left + 12, box.width - tip.offsetWidth - 4) + 'px'; tip.style.top = (g.getBoundingClientRect().top - host.getBoundingClientRect().top + 6) + 'px';
+  });
+  hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; hair.setAttribute('visibility', 'hidden'); });
+  if (o.table !== false) {
+    const tb = el('table'); tb.append(el('tr', {}, el('th', { text: o.xName || 'Period' }), ...o.series.map(s => el('th', { class: 'n', text: s.name }))));
+    o.labels.forEach((lb, i) => tb.append(el('tr', {}, el('td', { text: (o.tipLabels || o.labels)[i] }), ...o.series.map(s => el('td', { class: 'n', text: show(s)(s.values[i], i) })))));
+    host.append(el('details', {}, el('summary', { text: 'Show as table' }), el('div', { class: 'scroll' }, tb)));
+  }
+}
+
+/* ---------- 90% interval for a proportion (Jeffreys, normal approximation on the logit) ---------- */
+function interval(y, n) {
+  const a = y + 0.5, b = n - y + 0.5, mean = a / (a + b), sd = Math.sqrt(a * b / ((a + b) ** 2 * (a + b + 1)));
+  return [Math.max(0, mean - 1.645 * sd), Math.min(1, mean + 1.645 * sd)];
+}
+
+/* ---------- Situation ---------- */
+const units = () => DATA[state.level];
+const statusOf = u => u.weekly.status[state.week];
+function wording(u, w = u.weekly, t = state.week, h = u.h) {
+  const st = w.status[t], n8 = w.n8[t], y8 = w.y8[t], e8 = w.e8[t], mu8 = w.mu8[t], pr = w.p_rise[t];
+  const obs = n8 ? y8 / n8 : null, exp = n8 ? e8 / n8 : u.p_bar, up = w.s_up[t] > h.up, down = w.s_down[t] > h.down;
+  const tests = `${count(n8)} valid tests in the last ${P.window} weeks, about ${Math.round(mu8)} expected`;
+  const posTxt = n8 >= 5 || !state.suppress ? `${pct(obs)} positive, ${pct(exp)} expected for the mix of presentations tested` : `too few tests to state positivity`;
+  const conf = pr >= 0.9 ? 'very likely' : pr >= 0.75 ? 'likely' : pr >= 0.25 ? 'uncertain' : 'unlikely';
+  const power = u.power, lowPower = power < 0.5;
+  const A = { what: '', genuine: '', need: [], act: [] };
+  if (st === 0) {
+    A.what = `Testing and positivity are both within the expected range (${tests}; ${posTxt}).`;
+    A.genuine = 'No evidence of an increase.' + (lowPower ? ' Detection power here is limited, so a quiet status is weak reassurance.' : '');
+    A.act.push('No action indicated. Continue routine testing.');
+    if (lowPower && state.level === 'communities') A.act.push('Read this community together with its region, where pooled data can detect smaller changes.');
+  } else if (st === 1) {
+    A.what = `More tests than expected (${tests}). Positivity is in line with expected (${posTxt}).`;
+    A.genuine = `Probably not. The extra positive results are what more testing produces at the usual positivity. ${w.active8 ? count(w.active8[t]) + ' of the recent tests came from screening, outreach or research visits.' : ''}`;
+    A.need.push('Confirm with the clinic whether a screening or outreach activity took place.');
+    A.act.push('Record the testing activity. No outbreak response indicated.');
+  } else if (st === 2) {
+    A.what = `Fewer tests than expected (${tests}). There is too little recent data to say whether infection has changed.`;
+    A.genuine = 'Cannot tell. Fewer detected cases here reflects less testing, not less infection.';
+    A.need.push('Whether the analyser is working, trained staff are available and results are being sent.');
+    A.act.push('Review testing resources and reporting with the clinic.', 'Treat this unit as unmonitored until testing recovers.');
+  } else if (st === 3) {
+    A.what = up ? `More tests than expected and positivity may be higher (${tests}; ${posTxt}). It is not yet clear which is driving the rise in detected cases.`
+                : `Positivity has been running above expected (${posTxt}; ${tests}). The evidence has passed the watch level but not the signal level.`;
+    A.genuine = `Possibly. ${up ? 'Part of the rise in detected cases is explained by more testing.' : 'Testing volume is normal, so more testing does not explain it.'} About 1 in ${Math.round(1 / P.watch_alarm)} units reaches this level in a year by chance.`;
+    A.need.push('More valid tests over the next 2 to 4 weeks would settle it.', 'Whether nearby communities show the same pattern (switch to Regions).');
+    A.act.push('Increase surveillance: test more presentations with skin sores or sore throat.', 'Review again next week.');
+  } else {
+    A.what = `Positivity is well above expected after allowing for who was tested (${posTxt}; ${tests}). The evidence has passed the signal level.`;
+    A.genuine = `Likely. More of the people tested are positive, which more testing alone does not cause.${up ? ' Testing is also up, so the rise in detected cases overstates the rise in infection.' : ''}${down ? ' Testing is below expected, so detected cases understate it.' : ''}`;
+    A.need.push('Whether presentations cluster by household, school or age group (not in this data).', 'Whether nearby communities show the same pattern (switch to Regions).');
+    A.act.push('Refer for investigation by the public health unit together with the community-controlled health service.', 'Consider prioritising community outreach, led with the community.', 'Review testing supplies and staffing for the coming weeks.');
+  }
+  A.conf = `Positivity at least ${Math.round((P.rise - 1) * 100)}% above expected is ${conf} (probability ${pct(pr)}), from ${count(n8)} recent tests.`;
+  A.power = `At the usual testing rate here, a doubling of infection would raise a signal within 12 weeks about ${pct(power)} of the time (simulated).`;
+  A.need.unshift(`About ${u.tests_needed} valid tests in ${P.window} weeks are needed to tell a doubling from chance. The usual number here is about ${Math.round(mu8)}.`);
+  return A;
+}
+function renderSituation() {
+  const us = units(), t = state.week;
+  $('#weekLabel').textContent = fmtDate(DATA.meta.weeks[t]);
+  const tiles = $('#tiles'); tiles.replaceChildren();
+  STATUS.forEach((s, code) => {
+    const k = us.filter(u => statusOf(u) === code).length;
+    const b = el('button', { class: 'tile', 'aria-pressed': String(state.filter === code) }, el('div', { class: 'num', text: k }), chip(code));
+    b.onclick = () => { state.filter = state.filter === code ? null : code; renderSituation(); };
+    tiles.append(b);
+  });
+  const list = $('#list'); list.replaceChildren();
+  list.append(el('div', { class: 'sub', style: 'padding:4px 8px', text: state.level === 'communities' ? 'Listed alphabetically within region. Not a ranking.' : 'Listed alphabetically. Not a ranking.' }));
+  const shown = us.filter(u => state.filter == null || statusOf(u) === state.filter);
+  const groups = state.level === 'communities' ? [...new Set(shown.map(u => u.region_name))].sort() : [null];
+  groups.forEach(gname => {
+    if (gname) list.append(el('h3', { text: gname }));
+    shown.filter(u => !gname || u.region_name === gname).sort((a, b) => a.name.localeCompare(b.name)).forEach(u => {
+      const b = el('button', { class: 'unit', 'aria-current': String(state.unit === u.id) }, el('span', { text: u.name }), chip(statusOf(u), false));
+      b.title = STATUS[statusOf(u)].label;
+      b.onclick = () => { state.unit = u.id; renderSituation(); };
+      list.append(b);
+    });
+  });
+  if (!shown.length) list.append(el('p', { class: 'sub', style: 'padding:8px', text: 'No units in this status this week.' }));
+  if (!us.some(u => u.id === state.unit)) state.unit = (shown[0] || us[0]).id;
+  renderDetail(us.find(u => u.id === state.unit));
+}
+function answers(A, st) {
+  const ul = items => { const u = el('ul'); items.forEach(i => u.append(el('li', { text: i }))); return u; };
+  return el('div', { class: 'answers' },
+    el('div', { class: 'q wide' }, el('div', { class: 'k', text: 'What is happening' }), el('div', {}, chip(st)), el('p', { text: A.what, style: 'margin-top:6px' })),
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'Is it likely a genuine increase in infection?' }), el('p', { text: A.genuine })),
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'How confident are we?' }), el('p', { text: A.conf }), el('p', { class: 'sub', text: A.power })),
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'What additional information is needed?' }), ul(A.need)),
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'What action should be considered? (for human review)' }), ul(A.act)));
+}
+function evidenceCharts(host, w, h, labels, marker, band) {
+  const mk = (title, s, lim, extra) => {
+    const c = el('div'); host.append(el('div', {}, el('h3', { text: title }), c));
+    chart(c, { labels, tipLabels: labels, series: [{ name: 'Evidence', type: 'line', values: s, color: 'var(--obs)' }], hlines: [{ y: lim, label: 'Signal level', color: 'var(--st-outbreak)' }].concat(extra || []), marker, band, height: 150, width: 420, table: false, yMax: Math.max(lim * 1.6, 1) });
+  };
+  mk('Positivity above expected', w.s_pos, h.pos, [{ y: h.watch, label: 'Watch level', color: 'var(--st-increasing)' }]);
+  mk('Testing above expected', w.s_up, h.up);
+  mk('Testing below expected', w.s_down, h.down);
+}
+function renderDetail(u) {
+  const d = $('#detail'); d.replaceChildren();
+  const t = state.week, st = statusOf(u), A = wording(u);
+  const head = el('div', { class: 'card' },
+    el('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:8px' },
+      el('div', {}, el('h2', { text: u.name, style: 'margin:0' }), el('div', { class: 'sub', text: (u.region_name ? u.region_name + ' · ' : '') + 'population served about ' + (Math.round(u.pop / 100) * 100).toLocaleString() + (u.tropical ? ' · tropical zone' : '') })),
+      el('span', { class: 'tag', text: 'Week of ' + fmtDate(DATA.meta.weeks[t]) })),
+    answers(A, st));
+  d.append(head);
+  const mi = DATA.meta.months.indexOf(DATA.meta.weeks[t].slice(0, 7)), keep = mi + 1;
+  const months = DATA.meta.months.slice(0, keep), ml = months.map(fmtMonth), M = u.monthly;
+  const c1 = el('div'), c2 = el('div');
+  d.append(el('div', { class: 'card' }, el('div', { class: 'charts' },
+    el('div', {}, el('h3', { text: 'Valid tests per month' }), c1),
+    el('div', {}, el('h3', { text: 'Share of tests positive, with 90% interval' }), c2))));
+  chart(c1, { labels: ml, xName: 'Month', series: [
+    { name: 'Tests done', type: 'bar', values: M.n.slice(0, keep), color: 'var(--obs)', count: true, fmt: v => v },
+    { name: 'Expected from population and season', type: 'line', values: M.mu.slice(0, keep), color: 'var(--exp)', fmt: v => v.toFixed(1) }] });
+  const ok = i => M.n[i] >= 5 || !(state.suppress && state.level === 'communities');
+  const pv = months.map((_, i) => M.n[i] > 0 && ok(i) ? M.y[i] / M.n[i] : null), iv = months.map((_, i) => interval(M.y[i], M.n[i]));
+  chart(c2, { labels: ml, xName: 'Month', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
+    { name: 'Positive', type: 'dot', values: pv, lo: iv.map(v => v[0]), hi: iv.map(v => v[1]), color: 'var(--obs)' },
+    { name: 'Expected for the presentations tested', type: 'line', values: months.map((_, i) => M.n[i] > 0 ? M.e[i] / M.n[i] : u.p_bar), color: 'var(--exp)' }] });
+  const ev = el('div', { class: 'charts3' });
+  d.append(el('div', { class: 'card' }, el('h2', { text: 'Accumulated evidence, week by week' }),
+    el('p', { class: 'sub', text: 'Each line adds up weekly evidence and falls back when weeks look normal. Crossing the signal level happens by chance about once in ' + Math.round(1 / P.false_alarm) + ' years per unit.' }), ev));
+  const wl = DATA.meta.weeks.map(s => fmtDate(s).replace(/ \d{4}$/, ''));
+  evidenceCharts(ev, u.weekly, u.h, wl, t);
+  if (u.forecast && t === DATA.meta.weeks.length - 1) {
+    const tb = el('table'); tb.append(el('tr', {}, el('th', { text: 'Month' }), el('th', { class: 'n', text: 'Tests expected (80% range)' }), el('th', { class: 'n', text: 'Positives expected (80% range)' })));
+    DATA.meta.forecast_months.forEach((mth, i) => tb.append(el('tr', {}, el('td', { text: fmtMonth(mth) }),
+      el('td', { class: 'n', text: `${Math.round(u.forecast.tests.mean[i])} (${u.forecast.tests.lo[i]} to ${u.forecast.tests.hi[i]})` }),
+      el('td', { class: 'n', text: `${Math.round(u.forecast.positives.mean[i])} (${u.forecast.positives.lo[i]} to ${u.forecast.positives.hi[i]})` }))));
+    const ch = u.seasonal_change;
+    d.append(el('div', { class: 'card' }, el('h2', { text: 'Outlook if nothing unusual happens' }),
+      el('p', { text: ch >= 1.15 ? `Seasonal rise expected: about ${Math.round((ch - 1) * 100)}% more presentations over the next 3 months than the last 3. Consider checking testing supplies and staffing ahead of it.` : ch <= 0.87 ? `Seasonal fall expected: about ${Math.round((1 - ch) * 100)}% fewer presentations over the next 3 months.` : 'No seasonal change expected over the next 3 months.' }),
+      tb, el('p', { class: 'sub', style: 'margin-top:6px', text: 'A forecast of detected cases at normal testing, not of infections. Counts outside the range are a prompt to look, not proof of a change.' })));
+  }
+}
+
+/* ---------- Scenario test ---------- */
+function renderScenario() {
+  const root = $('#tab-scenario'), D = DATA.demo; root.replaceChildren();
+  const sc = D.scenarios.find(s => s.key === state.scenario), T = sc.n.length;
+  const pick = el('div', { class: 'seg', style: 'flex-wrap:wrap' });
+  D.scenarios.forEach(s => { const b = el('button', { 'aria-pressed': String(s.key === state.scenario), text: s.label }); b.onclick = () => { state.scenario = s.key; renderScenario(); }; pick.append(b); });
+  root.append(el('div', { class: 'card' }, el('div', { class: 'row', style: 'margin-bottom:6px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('h2', { text: 'What each method says when we know the truth', style: 'margin:0' })),
+    el('p', { class: 'sub', text: `The provided data contains no outbreaks, so each scenario is applied on top of one large community's real 2025 series (${D.community}) for the shaded weeks. Same random seed for every scenario; this is one example, the rates are on the next tab.` }), pick));
+  const wl = DATA.meta.weeks.map(s => fmtDate(s).replace(/ \d{4}$/, '')), band = { from: D.start, to: D.start + sc.duration };
+  const end = Math.min(T - 1, D.start + sc.duration - 1);
+  const seen = [...new Set(sc.status.slice(D.start, D.start + sc.duration))].sort();
+  const truth = { none: 'Nothing changed', testing: 'Only testing changed', outbreak: 'Infection doubled', coverage: 'Only coverage changed' }[sc.truth];
+  const when = i => i == null ? 'No alarm' : (i < D.start ? `Alarm in week ${i + 1}, before anything changed` : i < D.start + sc.duration ? `Alarm ${i - D.start + 1} weeks in` : 'Alarm after the window');
+  const fake = { ...D, weekly: sc, power: DATA.communities.find(c => c.id === D.id).power, tests_needed: DATA.communities.find(c => c.id === D.id).tests_needed };
+  const keep = state.suppress; state.suppress = false;
+  const A = wording(fake, sc, end, D.h); state.suppress = keep;
+  const verdict = el('div', { class: 'stat' },
+    el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Truth' }), el('div', { class: 'v', style: 'font-size:18px', text: truth }), el('div', { class: 'sub', text: sc.note })),
+    el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Count rule: 4-week positives above mean + 2 SD' }), el('div', { class: 'v', style: 'font-size:18px', text: when(sc.count_threshold) })),
+    el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Count CUSUM on positives' }), el('div', { class: 'v', style: 'font-size:18px', text: when(sc.count_cusum) })),
+    el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Two-channel status during the window' }), ...seen.map(c => el('div', {}, chip(c)))));
+  root.append(verdict);
+  const c1 = el('div'), c2 = el('div'), strip = el('div', { class: 'strip' });
+  sc.status.forEach((c, i) => { const s = el('span', { style: `background:${STATUS[c].color};opacity:${i >= band.from && i < band.to ? 1 : 0.55}` }); s.title = `${wl[i]}: ${STATUS[c].label}`; strip.append(s); });
+  const lg = el('div', { class: 'legend' }); STATUS.forEach((s, c) => lg.append(el('span', {}, el('i', { style: `background:${s.color}` }), s.label)));
+  root.append(el('div', { class: 'card' }, el('div', { class: 'charts' },
+    el('div', {}, el('h3', { text: 'Valid tests per week' }), c1),
+    el('div', {}, el('h3', { text: 'Positive results, 4-week total (what a count rule watches)' }), c2)),
+    el('h3', { text: 'Two-channel status, week by week', style: 'margin-top:10px' }), lg, strip));
+  chart(c1, { labels: wl, band, xName: 'Week', series: [{ name: 'Tests done', type: 'bar', values: sc.n, color: 'var(--obs)', fmt: v => v }, { name: 'Expected', type: 'line', values: sc.mu, color: 'var(--exp)', fmt: v => v.toFixed(1) }] });
+  chart(c2, { labels: wl, band, xName: 'Week', series: [{ name: 'Positives in 4 weeks', type: 'line', values: sc.pos4, color: 'var(--obs)', fmt: v => v }], hlines: [{ y: D.count_limit ?? sc.count_limit, label: 'Count rule alarm level', color: 'var(--st-outbreak)' }] });
+  const ev = el('div', { class: 'charts3' });
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Why the two-channel method reads it that way' }), ev));
+  evidenceCharts(ev, sc, D.h, wl, end, band);
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'What the reviewer would see in the last week of the window' }), answers(A, sc.status[end])));
+}
+
+/* ---------- Evaluation ---------- */
+function renderEvaluation() {
+  const root = $('#tab-evaluation'), E = DATA.evaluation, F = DATA.forecast; root.replaceChildren();
+  const row = k => E.community.rows.find(r => r.scenario === k), rrow = k => E.region.rows.find(r => r.scenario === k);
+  const tile = (v, label, sub) => el('div', { class: 'card' }, el('div', { class: 'v', text: v }), el('div', { text: label }), el('div', { class: 'sub', text: sub }));
+  root.append(el('div', { class: 'row', style: 'margin-bottom:8px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('span', { class: 'sub', text: `Sensitivity and lead time come from ${E.community.reps.toLocaleString()} simulated years per community, because the provided data has no outbreaks to find. False signals are also checked on the real 2025 data below.` })));
+  root.append(el('div', { class: 'stat' },
+    tile(`${pct(row('testing_surge').count_threshold.signal)} → ${pct(row('testing_surge').two_channel.signal)}`, 'False outbreak alarms when only testing doubles', 'Count rule vs two-channel, community level'),
+    tile(pct(rrow('testing_surge').labels['More testing, positivity stable']), 'Testing surges correctly labelled as more testing', 'Region level'),
+    tile(`${pct(rrow('outbreak_more').two_channel.signal)} in ${rrow('outbreak_more').two_channel.median_delay_weeks} wk`, 'Region-wide doubling flagged as potential outbreak', 'Within 12 weeks; median weeks to signal'),
+    tile(pct(row('outbreak_flat').two_channel.signal), 'Same doubling flagged in a single community', 'Current testing rate is too low. See the table below.')));
+  const lvl = el('div', { class: 'seg' });
+  [['community', 'Single community'], ['region', 'Whole region']].forEach(([k, lb]) => { const b = el('button', { 'aria-pressed': String(state.evalLevel === k), text: lb }); b.onclick = () => { state.evalLevel = k; renderEvaluation(); }; lvl.append(b); });
+  const tb = el('table');
+  tb.append(el('tr', {}, el('th', { text: 'Scenario (12 weeks)' }), el('th', { class: 'n', text: 'Count rule alarms' }), el('th', { class: 'n', text: 'Count CUSUM alarms' }), el('th', { class: 'n', text: 'Two-channel: potential outbreak' }), el('th', { class: 'n', text: 'Median weeks to signal' }), el('th', { class: 'n', text: 'Two-channel: watch level reached' }), el('th', { class: 'n', text: 'Labelled more testing' }), el('th', { class: 'n', text: 'Labelled insufficient coverage' })));
+  E[state.evalLevel].rows.forEach(r => tb.append(el('tr', {}, el('td', {}, el('div', { text: r.label }), el('div', { class: 'sub', text: r.note })),
+    el('td', { class: 'n', text: pct(r.count_threshold.signal) }), el('td', { class: 'n', text: pct(r.count_cusum.signal) }), el('td', { class: 'n', text: pct(r.two_channel.signal) }),
+    el('td', { class: 'n', text: r.two_channel.signal >= 0.1 ? (r.two_channel.median_delay_weeks ?? '–') : '–' }), el('td', { class: 'n', text: pct(r.labels['Increasing observed burden']) }),
+    el('td', { class: 'n', text: pct(r.labels['More testing, positivity stable']) }), el('td', { class: 'n', text: pct(r.labels['Insufficient surveillance coverage']) }))));
+  root.append(el('div', { class: 'card' }, el('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:6px' }, el('h2', { text: 'Stress tests: share of simulated runs in which each method signalled', style: 'margin:0' }), lvl),
+    el('div', { class: 'scroll' }, tb),
+    el('p', { class: 'sub', style: 'margin-top:8px', text: 'The first row is a full year with no change, so it shows false signals per year. The count rule is the common "4-week count above mean + 2 SD". The count CUSUM is tuned to the same false-signal rate as the two-channel method. A count method cannot separate a testing surge from an outbreak: its alarm rates for the two are almost the same.' })));
+  const pg = el('table'), bands = Object.keys(E.bands);
+  pg.append(el('tr', {}, el('th', { text: 'Tests per 1,000 people per year' }), el('th', { text: 'Outbreak size' }), ...bands.map(b => el('th', { class: 'n', text: `${b} (${E.bands[b]} communities)` })), el('th', { class: 'n', text: 'Median weeks to signal' })));
+  E.power_grid.forEach(g => pg.append(el('tr', {}, el('td', { text: `${g.tests_per_1000}${g.multiplier === 1 ? ' (current)' : ` (${g.multiplier}x current)`}` }), el('td', { text: `Infection x${g.k}` }), ...bands.map(b => el('td', { class: 'n', text: pct(g.power[b]) })), el('td', { class: 'n', text: g.delay ?? '–' }))));
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'How much testing would community-level detection take?' }),
+    el('p', { class: 'sub', text: 'Chance that a single community raises a potential-outbreak signal within 12 weeks, by testing rate and outbreak size, at the same false-signal rate. This is the evidence for where more testing would buy earlier warning.' }), el('div', { class: 'scroll' }, pg)));
+  const R = E.real, rt = el('table');
+  rt.append(el('tr', {}, el('th', { text: `Real data, ${R.weeks} monitored weeks, ${DATA.meta.communities} communities` }), el('th', { class: 'n', text: 'Communities that signalled' }), el('th', { class: 'n', text: 'Expected by chance' })));
+  [['Potential outbreak', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]].forEach(([a, b, c]) => rt.append(el('tr', {}, el('td', { text: a }), el('td', { class: 'n', text: b }), el('td', { class: 'n', text: c }))));
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'False signals on the real data' }),
+    el('p', { class: 'sub', text: `Positivity in the provided data is statistically constant (chi-square per degree of freedom ${DATA.baseline.homogeneity['community-month'].chi2_per_df} over community-months), so every signal in it is a false signal. The baseline was learned on ${fmtDate(DATA.meta.train[0])} to ${fmtDate(DATA.meta.train[1])} and never saw the monitored weeks.` }), rt));
+  const ft = el('table');
+  ft.append(el('tr', {}, el('th', { text: 'Model' }), el('th', { class: 'n', text: 'Months ahead' }), el('th', { class: 'n', text: 'Mean absolute error' }), el('th', { class: 'n', text: 'Log score (lower is better)' }), el('th', { class: 'n', text: '80% range covered' }), el('th', { class: 'n', text: '95% range covered' })));
+  F.table.forEach(r => ft.append(el('tr', {}, el('td', { text: r.model }), el('td', { class: 'n', text: r.horizon }), el('td', { class: 'n', text: r.mae.toFixed(2) }), el('td', { class: 'n', text: r.log_score.toFixed(2) }), el('td', { class: 'n', text: pct(r.cover80) }), el('td', { class: 'n', text: pct(r.cover95) }))));
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Forecast accuracy on real data: monthly positives per community' }),
+    el('p', { class: 'sub', text: `Rolling-origin backtest, ${fmtMonth(F.origins[0])} to ${fmtMonth(F.origins[1])}: each forecast used only earlier months. A community averages ${F.mean_monthly_positives} positives a month. Forecasting a community the model has never seen (its whole region held out) gives an error of ${F.transfer.unseen} against ${F.transfer.seen} when seen.` }),
+    el('div', { class: 'scroll' }, ft),
+    el('p', { class: 'sub', style: 'margin-top:8px', text: 'The seasonal Poisson model beats every simple baseline and beats gradient boosting, so the simpler, explainable model is the one used.' })));
+}
+
+/* ---------- Burden and limits ---------- */
+function renderBurden() {
+  const root = $('#tab-burden'), B = DATA.burden, X = DATA.context, a = B.accuracy; root.replaceChildren();
+  const ci = v => `${(v[0] * 100).toFixed(1)}% (${(v[1] * 100).toFixed(1)} to ${(v[2] * 100).toFixed(1)})`;
+  const t1 = el('table'); t1.append(el('tr', {}, el('th', { text: 'Presentation' }), el('th', { class: 'n', text: 'PoCT tests' }), el('th', { class: 'n', text: 'PoCT positive, as observed' }), el('th', { class: 'n', text: 'PoCT positive, corrected for test error' }), el('th', { class: 'n', text: 'Culture positive' })));
+  B.positivity.forEach(r => t1.append(el('tr', {}, el('td', { text: r.group }), el('td', { class: 'n', text: r.poct_tests.toLocaleString() }), el('td', { class: 'n', text: ci(r.poct_observed) }), el('td', { class: 'n', text: ci(r.poct_adjusted) }), el('td', { class: 'n', text: ci(r.culture_observed) }))));
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'What the data can say: positivity among people tested' }),
+    el('p', { class: 'sub', text: `PoCT against culture on ${a.pairs.toLocaleString()} paired samples: sensitivity ${ci(a.sensitivity)}, specificity ${ci(a.specificity)}. Culture is the reference, not the truth. Ranges are 90% intervals.` }), el('div', { class: 'scroll' }, t1)));
+  const d = B.detection, t2 = el('table');
+  t2.append(el('tr', {}, el('th', { text: 'If this share of infections is tested' }), el('th', { class: 'n', text: 'Implied infections per 1,000 people per year' })));
+  d.scenarios.forEach(s => t2.append(el('tr', {}, el('td', { text: pct(s.reached) + (s.reached === 1 ? ' (floor: only detected cases exist)' : '') }), el('td', { class: 'n', text: `${s.implied[0]} (${s.implied[1]} to ${s.implied[2]})` }))));
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'What the data cannot say: the underlying burden' }),
+    el('p', { text: `Detected infections: ${d.detected_per_1000[0]} per 1,000 people per year. This is a floor. The data has no record of people with infection who did not present or were not tested, so the true burden cannot be estimated from it. The table shows what it would be under different assumptions; the data does not favour any row.` }),
+    t2, el('div', { class: 'note', text: 'What would make it estimable: a periodic survey that tests a known sample of the community whether or not they have symptoms, or recording how many people were screened in each outreach activity, not only those tested.' })));
+  const S = X.seasonality, sc = el('div'), mlab = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Season: the only environmental signal available' }),
+    el('p', { class: 'sub', text: `The dataset has no rainfall, temperature, humidity or flooding. Calendar season can be tested: testing volume is strongly seasonal in the ${S.communities_north} communities in tropical regions (north of 20°S) and flat in the ${S.communities_south} further south (difference p ${S.volume_north_south.p < 0.001 ? '< 0.001' : '= ' + S.volume_north_south.p}). Positivity shows no seasonal pattern (p = ${S.positivity.p}). This is an association with the calendar in synthetic data, not evidence about rainfall or any cause.` }), sc));
+  chart(sc, { labels: mlab, xName: 'Month', height: 200, width: 1180, xEvery: 1, yFmt: v => v.toFixed(1) + 'x', series: [
+    { name: 'Tropical regions', type: 'line', values: S.volume_index_tropical, color: 'var(--obs)' }, { name: 'Southern regions', type: 'line', values: S.volume_index_south, color: 'var(--alt)' }] });
+  const A = X.arf, t3 = el('table'), names = { positives: 'Positive tests (count)', tests: 'Tests done (count)', positivity: 'Share positive' };
+  t3.append(el('tr', {}, el('th', { text: 'Strep A measure' }), el('th', { class: 'n', text: 'Months before ARF' }), el('th', { class: 'n', text: 'Coefficient' }), el('th', { class: 'n', text: 'p' })));
+  A.regression.forEach(r => t3.append(el('tr', {}, el('td', { text: names[r.exposure] }), el('td', { class: 'n', text: r.lag_months }), el('td', { class: 'n', text: r.coef }), el('td', { class: 'n', text: r.p < 0.001 ? '< 0.001' : r.p.toFixed(3) }))));
+  const rc = A.reporting_change;
+  root.append(el('div', { class: 'card' }, el('div', { class: 'row', style: 'margin-bottom:6px' }, el('span', { class: 'tag', text: 'Experimental' }), el('h2', { text: 'Strep A and later ARF, by region and month', style: 'margin:0' })),
+    el('p', { class: 'sub', text: `Only ${A.linked_to_gas_visit} of ${A.arf_episodes.toLocaleString()} ARF episodes link to a Strep A visit, so a person-level link cannot be modelled. At region-month level (${A.region_months} region-months, region and season held fixed), ARF counts track how many tests were done about as well as how many were positive, and do not track the share positive. That pattern points to shared drivers of volume, not to a measurable infection-to-ARF effect. Nine tests were run, so one or two small p-values are expected by chance.` }),
+    el('div', { class: 'scroll' }, t3),
+    el('div', { class: 'note', text: `A reporting change in the ARF register shows the same trap this system is built for. When notification started in ${rc.year} in ${rc.regions.length} regions, recorded ARF there went from ${rc.affected[0]} to ${rc.affected[1]} over three years (x${rc.affected_ratio}), against x${rc.other_ratio} elsewhere. More recorded cases, from better recording.` })));
+  const lim = ['The data is synthetic. Every number here describes the generator, not a real place.', 'True infection burden is not identifiable. Only positivity among people tested and a floor on detected infections are.', 'Sensitivity and lead time are simulated. The simulation assumes an outbreak raises the odds of a positive test; real outbreaks may look different.', 'A single community tests too few people for timely detection at current rates. Region-level pooling assumes neighbouring communities move together.', 'No environmental data. The seasonal pattern is calendar only.', 'Positivity is among people who presented with a suspected infection. It is not prevalence in the community.', 'Statuses are prompts for human review. The system does not diagnose, triage or recommend treatment, and does not score or rank communities.', 'Community-level views belong with the community-controlled health service and the public health unit. Counts under 5 are hidden by default.'];
+  const ul = el('ul'); lim.forEach(s => ul.append(el('li', { text: s })));
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Limits' }), ul));
+}
+
+/* ---------- Data quality ---------- */
+function renderQuality() {
+  const root = $('#tab-quality'), b = DATA.baseline; root.replaceChildren();
+  const tb = el('table'); tb.append(el('tr', {}, el('th', { text: 'Check' }), el('th', { class: 'n', text: 'Result' }), el('th', { text: 'What it means' })));
+  const mark = { ok: '✓ ', warn: '! ', info: '' };
+  DATA.qa.forEach(q => tb.append(el('tr', {}, el('td', { text: mark[q.level] + q.check }), el('td', { class: 'n', text: typeof q.value === 'number' ? q.value.toLocaleString() : q.value }), el('td', { class: 'sub', text: q.note }))));
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Data ingestion and quality' }), el('p', { class: 'sub', text: `${DATA.meta.communities} program communities in ${DATA.meta.regions} regions, weekly from ${fmtDate(DATA.meta.data.from)} to ${fmtDate(DATA.meta.data.to)}.` }), el('div', { class: 'scroll' }, tb)));
+  const h = b.homogeneity, t2 = el('table');
+  t2.append(el('tr', {}, el('th', { text: 'Baseline fact (training period)' }), el('th', { class: 'n', text: 'Value' })));
+  [['Valid tests per 1,000 people per year', b.rate_per_1000], ['Expected positivity: skin sores (impetigo)', pct(b.p_network[0])], ['Expected positivity: sore throat (pharyngitis)', pct(b.p_network[1])],
+   ['Spread of weekly test counts against a Poisson model (1 = no extra spread)', b.dispersion], ['Between-community spread in testing rate, beyond chance', b.rate_sd === 0 ? 'none detected' : b.rate_sd], ['Between-community spread in positivity, beyond chance', b.pos_sd === 0 ? 'none detected' : b.pos_sd],
+   ['Positivity varies across community-months beyond chance? (chi-square per df, p)', `${h['community-month'].chi2_per_df}, p = ${h['community-month'].p}`], ['Tests in monitored weeks against the baseline forecast', b.monitor_obs_over_exp + 'x']].forEach(([k, v]) => t2.append(el('tr', {}, el('td', { text: k }), el('td', { class: 'n', text: v }))));
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'What the baseline learned' }), t2,
+    el('p', { class: 'sub', style: 'margin-top:8px', text: 'Community rates are partially pooled: a community is pulled toward the network value in proportion to how little data it has. Here the data shows no community differences beyond chance, so every community takes the network value. With real data the same code keeps genuine differences.' })));
+}
+
+/* ---------- wiring ---------- */
+const TABS = [['situation', 'Situation', renderSituation], ['scenario', 'Scenario test', renderScenario], ['evaluation', 'How well it works', renderEvaluation], ['burden', 'Burden and limits', renderBurden], ['quality', 'Data quality', renderQuality]];
+function showTab(id) {
+  TABS.forEach(([k, , fn]) => { $('#tab-' + k).classList.toggle('hide', k !== id); if (k === id) fn(); });
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === id)));
+}
+TABS.forEach(([k, label]) => { const b = el('button', { role: 'tab', 'data-k': k, text: label }); b.onclick = () => showTab(k); $('#tabs').append(b); });
+$('#gen').textContent = 'Data to ' + fmtDate(DATA.meta.data.to);
+const wk = $('#week'); wk.max = DATA.meta.weeks.length - 1; wk.value = state.week;
+wk.oninput = () => { state.week = +wk.value; renderSituation(); };
+$('#suppress').onchange = e => { state.suppress = e.target.checked; renderSituation(); };
+document.querySelectorAll('#level button').forEach(b => b.onclick = () => {
+  state.level = b.dataset.v; state.unit = null; state.filter = null;
+  document.querySelectorAll('#level button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderSituation();
+});
+// Deep links for demos: #evaluation, #scenario:outbreak_more, #situation:regions
+const [tab0, arg0] = location.hash.slice(1).split(':');
+if (tab0 === 'scenario' && DATA.demo.scenarios.some(s => s.key === arg0)) state.scenario = arg0;
+if (tab0 === 'situation' && arg0 === 'regions') document.querySelector('#level button[data-v="regions"]').click();
+showTab(TABS.some(t => t[0] === tab0) ? tab0 : 'situation');
+</script>
+</body>
+</html>
