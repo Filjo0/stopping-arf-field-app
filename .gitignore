@@ -1,6 +1,5 @@
 # Data (keep datasets out of the repo)
 data/
-*.csv
 *.xlsx
 *.parquet
 
