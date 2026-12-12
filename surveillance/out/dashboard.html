@@ -426,7 +426,7 @@ function renderClinic() {
     try {
       const r = await fetch('http://127.0.0.1:18088/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         temperature: 0, max_tokens: 300, messages: [
-          { role: 'system', content: 'You write short plain-English summaries for a remote Aboriginal community health service manager. Use only the numbers given; never calculate new numbers, never compare with other communities, never give clinical advice. Strengths-based, neutral wording. Describe records ("no treatment recorded"), never say someone missed care. 3 to 5 sentences.' },
+          { role: 'system', content: 'You write short plain-English summaries for a remote Aboriginal community health service manager. Use only the numbers given; never calculate new numbers, never compare with other communities, count days from the clinic visit (say "on the day of the visit", never "of the test" or "of the result"), never give clinical advice. Strengths-based, neutral wording. Describe records ("no treatment recorded"), never say someone missed care. 3 to 5 sentences.' },
           { role: 'user', content: `Audience: ${aud.value}. Write the summary from these figures: ${JSON.stringify({ approved_facts_for_draft: text })}` }] }) });
       const j = await r.json(); initialDraft = j.choices[0].message.content.trim(); box.value = initialDraft; status.textContent = 'AI draft. Check every number against the figures above before approving.';
     } catch (e) { status.textContent = 'Local AI is offline; the template draft is shown instead.'; }
@@ -570,6 +570,52 @@ function renderImpact() {
     el('li', { text: 'Denominator: all positive visits, so a positive with no treatment recorded counts as not treated the same day. (The Clinic view tile uses treated positives only.)' }),
     el('li', { text: 'Communities that never started point-of-care testing are left out of the comparison group, because they may differ in other ways.' }),
     el('li', { text: 'Never used to score or rank communities; groups are compared over the same calendar months.' }))));
+  renderImpactExtras(root);
+}
+
+/* ---------- Impact extras: every rollout month, and why ARF cannot be assessed ---------- */
+function cohortResult(s) {
+  const mi = x => CV.months.indexOf(x.slice(0, 7)), k = mi(s);
+  if (k < 3 || k + 3 >= CV.months.length) return null;
+  const before = [k - 3, k - 1], after = [k + 1, k + 3], R = new Set(), W = new Set();
+  CV.communities.forEach((c, i) => { if (!c.poct_start) return; const m = mi(c.poct_start); if (m === k) R.add(i); else if (m > after[1]) W.add(i); });
+  if (!R.size || !W.size) return null;
+  const st = (S, [a, b]) => { let p = 0, sd = 0; for (let i = 0; i < V.c.length; i++) { if (!S.has(V.c[i]) || V.m[i] < a || V.m[i] > b || V.r[i] !== 3) continue; p++; if (V.tr[i] === 1 && V.dt[i] === 0) sd++; } return { p, sd, r: p ? sd / p : null }; };
+  const r0 = st(R, before), r1 = st(R, after), w0 = st(W, before), w1 = st(W, after);
+  if (r0.r == null || r1.r == null || w0.r == null || w1.r == null) return null;
+  const dR = (r1.r - r0.r) * 100, dW = (w1.r - w0.r) * 100;
+  return { s, rolled: R.size, waiting: W.size, posRolled: r0.p + r1.p, dR, dW, did: dR - dW };
+}
+function renderImpactExtras(root) {
+  const starts = [...new Set(CV.communities.filter(c => c.poct_start).map(c => c.poct_start.slice(0, 7)))].sort();
+  const res = starts.map(cohortResult).filter(Boolean), up = res.filter(r => r.did > 0).length;
+  const f1 = v => (v > 0 ? '+' : '') + v.toFixed(1) + ' pp';
+  const tb = el('table');
+  tb.append(el('tr', {}, el('th', { text: 'Rollout month' }), el('th', { class: 'n', text: 'Communities starting' }), el('th', { class: 'n', text: 'Still waiting' }),
+    el('th', { class: 'n', text: 'Positive visits (starting group)' }), el('th', { class: 'n', text: 'Change, starting' }), el('th', { class: 'n', text: 'Change, waiting' }), el('th', { class: 'n', text: 'Difference' })));
+  res.forEach(r => {
+    const tr = el('tr', { style: `cursor:pointer;${r.s === istate.cohort ? 'font-weight:650;background:var(--wash)' : ''}`, title: 'Show this rollout month above' },
+      el('td', { text: mName(CV.months.indexOf(r.s)) + (r.posRolled < 20 ? ' (very small)' : '') }), el('td', { class: 'n', text: r.rolled }), el('td', { class: 'n', text: r.waiting }),
+      el('td', { class: 'n', text: r.posRolled }), el('td', { class: 'n', text: f1(r.dR) }), el('td', { class: 'n', text: f1(r.dW) }), el('td', { class: 'n', text: f1(r.did) }));
+    tr.onclick = () => { istate.cohort = r.s; renderImpact(); };
+    tb.append(tr);
+  });
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Is this one cherry-picked month? Every rollout month, checked' }),
+    el('p', { text: `In ${up} of ${res.length} rollout months, same-day treatment rose more where rapid testing started than where it had not started yet. September 2023 is shown by default because it is the largest group (${(res.find(r => r.s === '2023-09') || {}).rolled || '–'} communities).` }),
+    el('div', { class: 'scroll' }, tb),
+    el('p', { class: 'note', text: 'Most rollout months involve only one or two communities and small numbers, and they share comparison communities, so these are not independent experiments. Consistent direction is a reason to investigate further, not proof. Click a row to see it in detail.' })));
+
+  const A = DATA.context && DATA.context.arf;
+  if (A) {
+    const reg = A.regression || [], sig = x => reg.filter(r => r.exposure === x && r.p < 0.05).length, rc = A.reporting_change;
+    root.append(el('div', { class: 'card' }, el('h2', { text: 'Through to rheumatic fever?' }),
+      el('p', { text: `The challenge asks whether faster treatment flows through to fewer ARF cases. The data cannot show that yet, and we do not claim it.` }),
+      el('ul', {},
+        el('li', { text: `Only ${A.linked_to_gas_visit} of ${A.arf_episodes.toLocaleString()} ARF episodes on the register (${(100 * A.linked_to_gas_visit / A.arf_episodes).toFixed(1)}%) link back to a Strep A visit, so infections and later ARF cannot be followed person by person.` }),
+        el('li', { text: `By region and month, ARF counts track the number of tests (${sig('tests')} of 3 time lags significant) about as well as the number of positives (${sig('positives')} of 3), and not positivity (${sig('positivity')} of 3). That points to shared drivers such as more contact with the clinic, not a measurable infection-to-ARF effect.` }),
+        rc ? el('li', { text: `Recording changes move ARF counts on their own: when notification started in ${rc.regions.length} regions in ${rc.year}, recorded ARF there rose ${rc.affected_ratio}x within three years, against ${rc.other_ratio}x elsewhere.` }) : null),
+      el('p', { class: 'note', text: 'Recommendation for the trial: link Strep A visits to the ARF register by person (with consent), and follow up long enough for ARF to appear. Until then, treatment timeliness is the outcome we can measure.' })));
+  }
 }
 
 /* ---------- Situation ---------- */
