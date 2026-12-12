@@ -16,7 +16,7 @@ export default function Chart({ labels, tipLabels, series, hlines, band, marker,
   const x = i => m.l + bw * (i + 0.5), y = v => H - m.b - (v / max) * (H - m.t - m.b);
   const yf = yFmt || (v => +v.toFixed(2)), ticks = []; for (let v = 0; v <= max + 1e-9; v += step) ticks.push(v);
   const every = xEvery || Math.ceil(n / 9), names = tipLabels || labels;
-  const show = (s, v, i) => (v == null ? 'n/a' : s.count && small(v, level) ? 'under 5' : (s.fmt || yf)(v, i));
+  const show = (s, v, i) => (v == null ? s.na || 'n/a' : s.count && small(v, level) ? 'under 5' : (s.fmt || yf)(v, i));
   const flagsAt = i => flags.filter(f => f.at === i);
 
   useLayoutEffect(() => {

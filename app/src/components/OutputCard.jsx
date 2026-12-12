@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Glyph, { Chip } from './Glyph.jsx';
+import Glyph from './Glyph.jsx';
 import { DATA, META, PARAMS, fmtDate } from '../data.js';
 import { STATUS, CONFIDENCE, outputsFor, explain, whereLine, countText, pct } from '../outputs.js';
 
@@ -33,9 +33,10 @@ export function NetworkCard() {
 }
 
 // The outputs for one place: status, outbreak probability, confidence, observed burden, what to consider.
-export default function OutputCard({ unit, week, level }) {
+// "Details" opens the evidence behind them (words, charts, outlook) under the map.
+export default function OutputCard({ unit, week, level, details, onDetails }) {
   const o = outputsFor(unit, week, META, level), A = explain(unit, week, PARAMS, level);
-  const [open, setOpen] = useState(null), [details, setDetails] = useState(false);
+  const [open, setOpen] = useState(null);
   useEffect(() => { setOpen(null); }, [unit.id, week]);
   return (
     <div className="card verdict">
@@ -63,16 +64,7 @@ export default function OutputCard({ unit, week, level }) {
           </div>
         </Tile>
       </div>
-      <button type="button" className="evbtn" aria-expanded={details} onClick={() => setDetails(!details)}><span>{details ? 'Hide details' : 'Details'}</span><span className="car" aria-hidden="true">▼</span></button>
-      {details && (
-        <div className="details">
-          <div className="q"><div className="k">What is happening</div><Chip code={o.status} /><p>{A.what}</p></div>
-          <div className="q"><div className="k">Is it likely a genuine increase in infection?</div><p>{A.genuine}</p></div>
-          <div className="q"><div className="k">How confident are we?</div><p>{A.conf}</p><p className="sub">{A.power}</p></div>
-          <div className="q"><div className="k">What additional information is needed?</div><ul>{A.need.map(s => <li key={s}>{s}</li>)}</ul></div>
-          <div className="q"><div className="k">What action should be considered? (for human review)</div><ul>{A.act.map(s => <li key={s}>{s}</li>)}</ul></div>
-        </div>
-      )}
+      <button type="button" className="evbtn" aria-expanded={details} onClick={() => onDetails(!details)}><span>{details ? 'Hide details' : 'Details: why, and the charts'}</span><span className="car" aria-hidden="true">▼</span></button>
     </div>
   );
 }

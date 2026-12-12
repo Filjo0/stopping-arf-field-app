@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import Chart from './Chart.jsx';
 import { Answers, EvidenceCharts } from './pieces.jsx';
 import { META, PARAMS, COMM, LAST_WEEK, WEEK_LABELS, byName, fmtDate, fmtMonth } from '../data.js';
@@ -6,8 +5,6 @@ import { explain, whereLine, interval, small } from '../outputs.js';
 
 // Everything behind one place's outputs: the reading in words, tests and positivity by month, the running evidence, and the outlook.
 export default function PlaceEvidence({ unit: u, week, level, onSelect }) {
-  const top = useRef(null);
-  useEffect(() => { if (top.current && top.current.scrollIntoView) top.current.scrollIntoView({ block: 'start', behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, []);
   const A = explain(u, week, PARAMS, level), st = u.weekly.status[week];
   const keep = META.months.indexOf(META.weeks[week].slice(0, 7)) + 1, months = META.months.slice(0, keep), ml = months.map(fmtMonth), M = u.monthly;
   // A month's share positive is not drawn when it would reveal a count under 5 in a single community.
@@ -24,7 +21,7 @@ export default function PlaceEvidence({ unit: u, week, level, onSelect }) {
     </div>
   );
   return (
-    <div className="evidence" ref={top}>
+    <div className="evidence" id="evidence">
       <div className="card">
         <div className="row between" style={{ marginBottom: 10 }}><h2 style={{ margin: 0 }}>Evidence: {u.name}</h2><span className="tag">Week of {fmtDate(META.weeks[week])}</span></div>
         <Answers A={A} status={st} where={where} />
@@ -40,8 +37,9 @@ export default function PlaceEvidence({ unit: u, week, level, onSelect }) {
           <div>
             <h3>Share of tests positive, with 90% interval</h3>
             <Chart labels={ml} xName="Month" yMax={1} yFmt={v => Math.round(v * 100) + '%'} title={`Share of tests positive by month, ${u.name}`} series={[
-              { name: 'Positive', type: 'dot', values: share, lo: iv.map(v => v[0]), hi: iv.map(v => v[1]), color: 'var(--obs)' },
+              { name: 'Positive', type: 'dot', values: share, lo: iv.map(v => v[0]), hi: iv.map(v => v[1]), color: 'var(--obs)', na: 'not shown' },
               { name: 'Expected for the presentations tested', type: 'line', values: months.map((_, i) => (M.n[i] > 0 ? M.e[i] / M.n[i] : u.p_bar)), color: 'var(--exp)' }]} />
+            {level === 'communities' && <p className="sub">A month is not drawn when it would reveal a count under 5. The region shows every month.</p>}
           </div>
         </div>
       </div>

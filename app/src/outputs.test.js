@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { confidenceLevel, observedBurden, outputsFor, explain, small, countText } from './outputs.js';
 import { spread, layout, NATIONAL, proj } from './mapLayout.js';
+import { parseRings, makeCamera, frame, PIN } from './camera.js';
 
 const meta = { weeks: ['2025-12-08'], months: Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, '0')}`) };
 const params = { window: 8, rise: 1.15, watch_alarm: 0.25 };
@@ -63,8 +64,33 @@ describe('map layout', () => {
     expect(Math.abs(items[0].px - items[1].px)).toBeGreaterThanOrEqual(35);
   });
   it('gives every marker a label side', () => {
-    const [X, Y] = proj(-23, 133);
-    const { items } = layout([{ id: 'a', X, Y, w: 32, h: 32, label: 'A place', pod: false }], NATIONAL, 800, 600, t => t.length * 7);
+    const { items } = layout([{ id: 'a', px: 400, py: 300, w: 32, h: 32, label: 'A place', pod: false }], 800, 600, t => t.length * 7);
     expect(['r', 'l', 't', 'b']).toContain(items[0].side);
+    expect(items[0].ox).toBe(0);
+  });
+});
+
+describe('3D camera', () => {
+  it('reads relative outlines into absolute rings', () => {
+    expect(parseRings('M10,20l5,0 0,5-5-5zM1,1l2,2z')).toEqual([[10, 20, 15, 20, 15, 25, 10, 20], [1, 1, 3, 3]]);
+  });
+  it('seen flat from above it is a plain scaled map', () => {
+    const cam = makeCamera({ W: 800, H: 600, cx: 100, cy: 100, k: 2 });
+    const [x, y] = cam.project(150, 80);
+    expect(x).toBeCloseTo(500, 6); expect(y).toBeCloseTo(260, 6);
+  });
+  it('tilted, a pin head sits straight above its foot and nearer things are larger', () => {
+    const cam = makeCamera({ W: 800, H: 600, cx: 0, cy: 0, k: 1, pitch: 0.9 });
+    const foot = cam.project(0, 0), head = cam.project(0, 0, PIN);
+    expect(head[0]).toBeCloseTo(foot[0], 6); expect(head[1]).toBeLessThan(foot[1]);
+    expect(cam.project(0, 200)[2]).toBeGreaterThan(cam.project(0, -200)[2]);
+  });
+  it('frames the whole country inside the view', () => {
+    const W = 760, H = 640, f = frame(NATIONAL, W, H, { pad: [62, 26, 58, 26] }), cam = makeCamera({ W, H, ...f, pitch: 0.94 });
+    for (const [X, Y] of [[NATIONAL[0], NATIONAL[1]], [NATIONAL[2], NATIONAL[1]], [NATIONAL[0], NATIONAL[3]], [NATIONAL[2], NATIONAL[3]]]) {
+      const [x, y] = cam.project(X, Y);
+      expect(x).toBeGreaterThan(20); expect(x).toBeLessThan(W - 20); expect(y).toBeGreaterThan(55); expect(y).toBeLessThan(H - 50);
+    }
+    expect(Number.isFinite(cam.project(...proj(-43, 147))[1])).toBe(true);
   });
 });
