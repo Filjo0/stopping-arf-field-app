@@ -109,7 +109,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .side { display: grid; gap: 14px; }
 .mapcard { padding: 12px 14px 14px; }
 .mapcard h2 { font-size: 14.5px; margin: 0 4px 9px; }
-.mapbox { position: relative; height: clamp(400px, calc(100vh - 236px), 640px); background: var(--sea); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+.mapbox { position: relative; height: clamp(400px, calc(100vh - 176px), 700px); background: var(--sea); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
 #base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #base .grat { fill: none; stroke: var(--grat); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity .3s; }
 .mapbox.zoomed #base .grat { opacity: 1; }
@@ -190,6 +190,25 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .q p { margin: 0 0 4px; }
 .q ul { margin: 2px 0 0; padding-left: 18px; }
 
+body[data-tab="situation"] #tabs, body[data-tab="situation"] .pitch { display: none; }
+body:not([data-tab="situation"]) #more { display: none; }
+.outs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 18px 14px; }
+.out { border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px 12px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.out.wide { grid-column: 1 / -1; }
+.out .k { color: var(--ink2); font-size: 12px; font-weight: 600; }
+.out .big { font-size: 30px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.out .big small { font-size: 12.5px; font-weight: 600; color: var(--ink2); margin-left: 7px; }
+.out .bigrow { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+.out .big.second { font-size: 22px; }
+.out .track { display: block; height: 10px; border-radius: 5px; background: var(--wash2); overflow: hidden; }
+.out .track i { display: block; height: 100%; border-radius: 5px; }
+.lvl { display: flex; gap: 4px; }
+.lvl i { flex: 1; height: 10px; border-radius: 3px; background: var(--wash2); }
+.lvl i.on { background: var(--ink); }
+.floor { display: flex; align-items: center; height: 18px; border-radius: 5px; overflow: hidden; background: repeating-linear-gradient(135deg, var(--wash2) 0 6px, transparent 6px 12px); }
+.floor i { display: block; height: 100%; background: var(--obs); border-radius: 5px; flex: none; }
+.floor span { font-size: 11.5px; color: var(--ink2); padding-left: 8px; white-space: nowrap; }
+.out .acts { padding: 0; }
 .pitch { display: flex; gap: 10px 32px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .pitch .lead { margin: 0; font-size: 21px; }
 .eq { display: flex; align-items: stretch; gap: 8px; font-weight: 650; font-size: 14px; flex-wrap: wrap; }
@@ -203,8 +222,6 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .plane .zl { font-size: 12px; font-weight: 650; fill: var(--ink); }
 .plane .ax { font-size: 12px; font-weight: 650; fill: var(--ink); }
 .plane .pl { font-size: 13px; font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
-.vplane { padding: 10px 14px 0; }
-.meters { padding: 4px 18px 10px; display: grid; gap: 9px; }
 .meter { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 12.5px; }
 .meter .mlab { color: var(--ink2); font-weight: 600; }
 .meter .track { height: 10px; border-radius: 5px; background: var(--wash2); overflow: hidden; }
@@ -217,9 +234,46 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .pleg i { display: inline-block; width: 9px; height: 9px; background: var(--ink); transform: rotate(45deg); margin-right: 7px; }
 .pleg i.dash { width: 18px; height: 0; border-top: 2px dashed var(--ink2); background: none; transform: none; vertical-align: middle; }
 
+.eq.sm { font-size: 11.5px; gap: 5px; margin: 8px 0 2px; flex-wrap: nowrap; }
+.eq.sm .eqb { padding: 4px 9px 5px; min-width: 0; white-space: nowrap; }
+.eq.sm .eqb b { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.live { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; align-items: center; margin-top: 8px; }
+.live .who { color: var(--ink2); font-size: 12.5px; font-weight: 600; }
+.live .chip { font-size: 14px; font-weight: 650; white-space: normal; }
+button.act { cursor: pointer; color: var(--ink); }
+button.act:hover, button.act[aria-expanded="true"] { background: var(--wash2); }
+.actfull { width: 100%; font-size: 13px; color: var(--ink2); }
+.actfull:empty { display: none; }
+.plane .pick { cursor: pointer; }
+.playbtn { border: 1px solid var(--border); background: var(--surface); border-radius: 7px; padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 12.5px; white-space: nowrap; min-width: 86px; }
+.playbtn:hover { background: var(--wash); }
+.scrub { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; }
+.scrub input { flex: 1; width: auto; min-width: 0; }
+.scrub .wk { min-width: 120px; text-align: right; font-size: 13px; }
+.livecol { display: grid; gap: 14px; align-content: start; }
+.livecard h3 { font-size: 16px; display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.nums3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.pbars { display: grid; gap: 7px; margin-top: 10px; }
+.pod .gl { cursor: pointer; transition: transform .12s; }
+.pod .gl:hover { transform: scale(1.45); }
+.stress { margin-top: 8px; }
+.srow { display: grid; grid-template-columns: 250px 92px minmax(0, 1fr) 250px; gap: 5px 12px; align-items: center; width: 100%; border: 0; border-top: 1px solid var(--grid); background: none; padding: 9px 6px; text-align: left; cursor: pointer; border-radius: 0; }
+.srow:hover { background: var(--wash); }
+.srow .sl { grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 1px; }
+.srow .sk { color: var(--ink2); font-size: 12px; font-weight: 600; }
+.srow .sv { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.srow .track { height: 12px; border-radius: 3px; background: var(--wash2); overflow: hidden; display: block; }
+.srow .track i { display: block; height: 100%; border-radius: 3px; }
+.stack { display: flex; gap: 2px; height: 12px; }
+.stack i { display: block; height: 100%; border-radius: 2px; min-width: 2px; }
+.heat { margin-top: 10px; }
+.heat td.hc { font-weight: 650; font-size: 14px; border: 2px solid var(--surface); text-align: center; padding: 9px 8px; }
+.heat th.n { text-align: center; }
+
 /* ---------- Does it work? ---------- */
-.top { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 14px; align-items: stretch; margin-top: 12px; }
-.planebox svg { max-height: 430px; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) 376px; gap: 14px; align-items: stretch; margin-top: 12px; }
+.planebox svg { max-height: 340px; }
 .cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; margin-top: 14px; }
 .pane { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 8px; min-width: 0; display: flex; flex-direction: column; }
 .pane .cap { color: var(--ink2); font-size: 12px; font-weight: 600; }
@@ -267,7 +321,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
   .mapbox { height: clamp(380px, 62vw, 560px); }
 }
 @media (max-width: 720px) {
-  .cmp, .nums { grid-template-columns: minmax(0, 1fr); }
+  .cmp, .nums, .nums3 { grid-template-columns: minmax(0, 1fr); }
+  .srow { grid-template-columns: 84px minmax(0, 1fr) 150px; }
+  .srow .sl { grid-row: auto; grid-column: 1 / -1; }
   .mapnote { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .mk .gl, .evbtn .car { transition: none; } }
@@ -281,7 +337,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
         <h1>Strep A surveillance and early warning</h1>
         <nav role="tablist" id="tabs"></nav>
       </div>
-      <div class="row" style="gap:8px"><span class="tag sim">Synthetic data</span><span class="tag">Decision support, not diagnosis</span><span class="tag" id="gen"></span><button class="ghost" id="theme" type="button"></button></div>
+      <div class="row" style="gap:8px"><span class="tag sim">Synthetic data</span><span class="tag">Decision support, not diagnosis</span><span class="tag" id="gen"></span><button class="ghost" id="more" type="button">How it works</button><button class="ghost" id="theme" type="button"></button></div>
     </div>
     <div class="pitch">
       <p class="lead"><b>More positives: outbreak, or just more testing?</b></p>
@@ -298,8 +354,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
     <div class="row controls">
       <div class="seg" id="level"><button type="button" data-v="communities" aria-pressed="true">Communities</button><button type="button" data-v="regions" aria-pressed="false">Regions</button></div>
       <label>Week of <b id="weekLabel" style="color:var(--ink);min-width:86px"></b><input type="range" id="week" min="0" step="1" aria-label="Week shown"></label>
-      <label><input type="checkbox" id="suppress" checked> Hide counts under 5</label>
-      <div class="seg" id="view" role="group" aria-label="Show as" style="margin-left:auto"><button type="button" data-v="map" aria-pressed="true">Map</button><button type="button" data-v="list" aria-pressed="false">List</button></div>
+      <button class="playbtn" id="playw" type="button">▶ Play</button>
+      <label class="hide"><input type="checkbox" id="suppress" checked> Hide counts under 5</label>
+      <div class="seg hide" id="view" role="group" aria-label="Show as" style="margin-left:auto"><button type="button" data-v="map" aria-pressed="true">Map</button><button type="button" data-v="list" aria-pressed="false">List</button></div>
     </div>
     <div class="sit">
       <div class="card mapcard">
@@ -377,7 +434,7 @@ function glyph(code, size = 18, opt = {}) {
 }
 const chip = (code, withLabel = true, size = 18) => el('span', { class: 'chip' }, glyph(code, size), el('span', { class: withLabel ? '' : 'vh', text: STATUS[code].label }));
 const state = { tab: 'situation', level: 'communities', week: DATA.meta.weeks.length - 1, unit: null, zoom: null, filter: null, view: 'map', evidence: false, suppress: true,
-  demoLevel: DATA.demo_region ? 'region' : 'community', scenario: 'testing_surge', explore: false, method: 'evaluation', evalLevel: 'community', theme: (/theme=(light|dark)/.exec(location.hash) || [])[1] || null };
+  demoLevel: DATA.demo_region ? 'region' : 'community', scenario: 'testing_surge', explore: false, method: 'evaluation', evalLevel: 'community', step: null, mult: 1, ksize: 2, theme: (/theme=(light|dark)/.exec(location.hash) || [])[1] || null };
 const small = v => state.suppress && state.level === 'communities' && v > 0 && v < 5;
 const count = v => small(v) ? 'under 5' : String(v);
 const DEFAULTS = { ...state, theme: null };
@@ -476,8 +533,18 @@ function plane(host, o = {}) {
   const W = o.width || 440, H = o.height || 270, m = { l: 52, r: 12, t: 10, b: 42 }, X = o.x || [0.25, 4], Y = o.y || [0.4, 2.5], lg = Math.log2;
   const px = v => m.l + (lg(clamp(v, X[0], X[1])) - lg(X[0])) / (lg(X[1]) - lg(X[0])) * (W - m.l - m.r);
   const py = v => H - m.b - (lg(clamp(v, Y[0], Y[1])) - lg(Y[0])) / (lg(Y[1]) - lg(Y[0])) * (H - m.t - m.b);
+  const ix = q => clamp(X[0] * 2 ** ((q - m.l) / (W - m.l - m.r) * (lg(X[1]) - lg(X[0]))), X[0], X[1]);
+  const iy = q => clamp(Y[0] * 2 ** ((H - m.b - q) / (H - m.t - m.b) * (lg(Y[1]) - lg(Y[0]))), Y[0], Y[1]);
+  host.classList.add('viz');
   const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'plane', role: 'img', 'aria-label': o.label || 'Two-channel plane. Across: tests done against usual. Up: share of tests positive against usual. Right means more testing, up means a real increase, far left is a blind spot.' });
-  const add = (tag, at, text, tip) => { const e = svg(tag, at); if (text != null) e.textContent = text; if (tip) { const t = svg('title'); t.textContent = tip; e.append(t); } s.append(e); return e; };
+  const tip = el('div', { class: 'tip' });
+  const hot = (e, text) => {
+    if (!text) return e;
+    e.addEventListener('pointerenter', () => { tip.textContent = text; tip.style.display = 'block'; const hb = host.getBoundingClientRect(), eb = e.getBoundingClientRect(); tip.style.left = clamp(eb.left - hb.left + eb.width / 2 + 10, 0, Math.max(0, hb.width - tip.offsetWidth - 4)) + 'px'; tip.style.top = Math.max(0, eb.top - hb.top - 32) + 'px'; });
+    e.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+    return e;
+  };
+  const add = (tag, at, text, tipText) => { const e = svg(tag, at); if (text != null) e.textContent = text; s.append(e); return hot(e, tipText); };
   const zone = (x0, x1, y0, y1, fill) => add('rect', { x: px(x0), y: py(y1), width: px(x1) - px(x0), height: py(y0) - py(y1), fill, opacity: .17 });
   zone(X[0], P.volume_down, Y[0], Y[1], 'var(--st-insufficient)');
   zone(P.volume_down, X[1], P.rise, Y[1], 'var(--st-outbreak)');
@@ -485,7 +552,7 @@ function plane(host, o = {}) {
   zone(P.volume_down, P.volume_up, Y[0], P.rise, 'var(--st-normal)');
   add('line', { x1: px(1), x2: px(1), y1: m.t, y2: H - m.b, stroke: 'var(--axis)', 'stroke-width': 1 });
   add('line', { x1: m.l, x2: W - m.r, y1: py(1), y2: py(1), stroke: 'var(--axis)', 'stroke-width': 1 });
-  if (o.iso) { const xa = Math.max(X[0], 2 / Y[1]), xb = Math.min(X[1], 2 / Y[0]); add('line', { x1: px(xa), y1: py(2 / xa), x2: px(xb), y2: py(2 / xb), stroke: 'var(--ink2)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, null, 'Twice the usual number of positives anywhere on this line'); }
+  if (o.iso) { const xa = Math.max(X[0], o.iso / Y[1]), xb = Math.min(X[1], o.iso / Y[0]); add('line', { x1: px(xa), y1: py(o.iso / xa), x2: px(xb), y2: py(o.iso / xb), stroke: 'var(--ink2)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }); }
   add('line', { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--obs)', 'stroke-width': 3 });
   add('line', { x1: m.l, x2: m.l, y1: m.t, y2: H - m.b, stroke: 'var(--alt)', 'stroke-width': 3 });
   [[0.25, '¼×'], [0.5, '½×'], [1, 'usual'], [2, '2×'], [3, '3×'], [4, '4×']].filter(([v]) => v >= X[0] && v <= X[1] && (v !== 3 || X[1] < 4)).forEach(([v, t]) => add('text', { x: px(v), y: H - m.b + 15, 'text-anchor': v === X[0] ? 'start' : v === X[1] ? 'end' : 'middle' }, t));
@@ -497,18 +564,32 @@ function plane(host, o = {}) {
   if (px(P.volume_down) - m.l > 70) add('text', { x: m.l + 8, y: m.t + 17, class: 'zl' }, 'Blind spot');
   add('text', { x: (px(P.volume_down) + px(P.volume_up)) / 2, y: H - m.b - 9, 'text-anchor': 'middle', class: 'zl' }, 'Normal');
   (o.paths || []).forEach(pa => {
-    if (!pa.pts.length) return;
-    const q = pa.pts.map(d => [px(d.x), py(d.y)]), last = q[q.length - 1];
-    add('polyline', { points: q.map(v => v.join(',')).join(' '), fill: 'none', stroke: pa.color, 'stroke-width': pa.width || 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: pa.opacity || 1 });
-    q.forEach((v, i) => add('circle', { cx: v[0], cy: v[1], r: i ? 3 : 4, fill: i ? pa.color : 'var(--surface)', stroke: i ? 'var(--surface)' : pa.color, 'stroke-width': i ? 1 : 2, opacity: pa.opacity || 1 }, null, pa.pts[i].title));
+    const base = pa.ghost || pa.pts; if (!base.length) return;
+    const at = d => [px(d.x), py(d.y)], q = pa.pts.map(at), gq = base.map(at), last = q[q.length - 1], line = v => v.map(c => c.join(',')).join(' ');
+    if (pa.ghost) add('polyline', { points: line(gq), fill: 'none', stroke: pa.color, 'stroke-width': 2, 'stroke-dasharray': '1 6', 'stroke-linecap': 'round', opacity: .55 });
+    if (q.length > 1) add('polyline', { points: line(q), fill: 'none', stroke: pa.color, 'stroke-width': pa.width || 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+    q.forEach((v, i) => {
+      const hollow = i === 0 && pa.start !== false, d = pa.pts[i];
+      add('circle', { cx: v[0], cy: v[1], r: hollow ? 4 : 3, fill: hollow ? 'var(--surface)' : pa.color, stroke: hollow ? pa.color : 'var(--surface)', 'stroke-width': hollow ? 2 : 1, opacity: pa.fade ? 0.3 + 0.7 * (i + 1) / q.length : 1 });
+      const h = add('circle', { cx: v[0], cy: v[1], r: 9, fill: 'transparent', class: pa.onPick ? 'pick' : '' }, null, d.title);
+      if (pa.onPick) h.addEventListener('click', () => pa.onPick(d));
+    });
     if (pa.bell >= 0 && q[pa.bell]) { const [bx, by] = q[pa.bell]; add('rect', { x: bx - 6, y: by - 6, width: 12, height: 12, fill: 'var(--ink)', stroke: 'var(--surface)', 'stroke-width': 2, transform: `rotate(45 ${bx} ${by})` }, null, 'Count alarm fires here'); }
-    if (pa.whisker) add('line', { x1: last[0], x2: last[0], y1: py(pa.whisker[0]), y2: py(pa.whisker[1]), stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-linecap': 'round' }, null, '90% interval for the share positive');
-    if (pa.end != null) { const g = glyph(pa.end, 22, { ring: true }); g.setAttribute('x', last[0] - 11); g.setAttribute('y', last[1] - 11); s.append(g); }
-    if (pa.label) { const ys = q.map(v => v[1]), up = pa.side === 'above'; add('text', { x: last[0], y: up ? Math.min(...ys) - 12 : Math.max(...ys) + 24, 'text-anchor': 'middle', class: 'pl' }, pa.label); }
+    if (last && pa.whisker) add('line', { x1: last[0], x2: last[0], y1: py(pa.whisker[0]), y2: py(pa.whisker[1]), stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-linecap': 'round' }, null, 'Range the share positive could plausibly be (90% interval)');
+    if (last && pa.end != null) { const g = glyph(pa.end, 22, { ring: true }); g.setAttribute('x', last[0] - 11); g.setAttribute('y', last[1] - 11); g.style.pointerEvents = 'none'; s.append(g); }
+    if (pa.label) { const ys = gq.map(v => v[1]), up = pa.side === 'above'; add('text', { x: gq[gq.length - 1][0], y: up ? Math.min(...ys) - 12 : Math.max(...ys) + 24, 'text-anchor': 'middle', class: 'pl' }, pa.label); }
   });
-  host.append(s);
-  return s;
+  host.append(s, tip);
+  return { svg: s, px, py, ix, iy, W, H };
 }
+/* The same equation as the header, with live numbers. */
+const mult = v => (v >= 9.95 ? v.toFixed(0) : v.toFixed(1)) + '×';
+function eqRow(x, y) {
+  const b = (cls, v, lab) => el('span', { class: 'eqb ' + cls }, el('b', { text: mult(v) }), el('small', { text: lab })), op = t => el('span', { class: 'op', text: t, 'aria-hidden': 'true' });
+  return el('div', { class: 'eq sm', role: 'img', 'aria-label': `Positives found ${mult(x * y)} usual, which is tests done ${mult(x)} usual times share positive ${mult(y)} usual` }, b('', x * y, 'Positives found'), op('='), b('t', x, 'Tests done'), op('×'), b('s', y, 'Share positive'));
+}
+const alarmPill = on => el('span', { class: 'pill' + (on ? '' : ' off'), text: on ? 'Fires' : 'Silent' });
+const liveRows = (on, st) => el('div', { class: 'live' }, el('span', { class: 'who', text: 'A count alarm' }), el('span', {}, alarmPill(on)), el('span', { class: 'who', text: 'Two-channel method' }), chip(st, true, 20));
 const ratioPts = (w, from, to, wl) => { const pts = []; for (let i = Math.max(0, from); i <= to; i++) if (w.n8[i] > 0 && w.e8[i] > 0 && w.mu8[i] > 0) { const x = w.n8[i] / w.mu8[i], y = w.y8[i] / w.e8[i]; pts.push({ x, y, i, title: `${wl ? wl[i] + ': ' : ''}tests ${x.toFixed(1)}× usual, share positive ${y.toFixed(1)}× usual` }); } return pts; };
 const ACT = [['Routine testing'], ['Log the testing activity'], ['Check device, staff, reporting', 'Treat as unmonitored'], ['Test more presentations', 'Review next week'], ['Refer to public health unit', 'Community-led outreach', 'Check supplies and staff']];
 
@@ -579,7 +660,7 @@ function renderSituation() {
   const zr = REG[state.zoom];
   $('#mapHint').textContent = !comm ? 'Select a region'
     : zr ? `${zr.name}: select a community`
-    : 'One capsule per region, one shape per community. Select to zoom.';
+    : 'One capsule per region, one shape per community. Select either.';
   $('#mapbox').classList.toggle('hide', state.view !== 'map'); $('#list').classList.toggle('hide', state.view !== 'list');
   if (state.view === 'map') renderMap(); else renderList();
   renderKey(); renderVerdict(u); renderEvidence(u); syncHash();
@@ -662,8 +743,8 @@ function renderMap() {
     const members = r.members.map(id => COMM[id]).sort(byName), [X, Y] = proj(r.lat, r.lon), n = members.length;
     const tally = STATUS.map((s, c) => [members.filter(m => statusOf(m) === c).length, s.label]).filter(v => v[0]).map(v => `${v[0]} ${v[1]}`).join(', ');
     const b = el('button', { type: 'button', 'data-id': r.id, class: 'pod' + (members.some(m => m.id === state.unit) ? ' sel' : '') + (members.every(m => dimmed(statusOf(m))) ? ' dim' : ''), 'aria-label': `${r.name}, ${n} communities: ${tally}. Zoom in.` });
-    members.forEach(m => b.append(glyph(statusOf(m), 15, { icon: false, cls: dimmed(statusOf(m)) ? 'dim' : '' })));
-    b.onclick = ev => { state.zoom = r.id; renderSituation(); if (!ev.detail) refocus('#markers .mk'); };
+    members.forEach(m => { const g = glyph(statusOf(m), 15, { icon: false, cls: dimmed(statusOf(m)) ? 'dim' : '' }); g.dataset.m = m.id; b.append(g); });
+    b.onclick = ev => { const one = ev.detail && ev.target.closest ? ev.target.closest('[data-m]') : null; if (one) return select(one.dataset.m); state.zoom = r.id; renderSituation(); if (!ev.detail) refocus('#markers .mk'); };
     return { type: 'pod', X, Y, w: n * 15 + (n - 1) * 3 + 14, h: 26, label: r.name, node: b, tip: () => podTip(r, members) };
   };
   const items = [];
@@ -754,28 +835,41 @@ function renderKey() {
   });
   key.append(el('div', { class: 'sub', style: 'margin:8px 8px 0', text: 'Select to highlight. Prompts for human review, not a ranking.' }));
 }
+/* The outputs, and nothing else: outbreak probability, confidence, observed burden, what to consider.
+   Burden is a floor. Only people who were tested can be counted, so the hatched part of the bar stands for what the data cannot see. */
+const yearOf = u => { const mi = DATA.meta.months.indexOf(DATA.meta.weeks[state.week].slice(0, 7)), a = Math.max(0, mi - 11), sum = v => v.slice(a, mi + 1).reduce((x, c) => x + c, 0); return { n: sum(u.monthly.n), y: sum(u.monthly.y) }; };
+const out = (k, o, ...kids) => el('div', { class: 'out' + (o.wide ? ' wide' : ''), title: o.title || '' }, el('div', { class: 'k', text: k }), ...kids);
+function burdenOut(title, rate, share) {
+  return out(title, { wide: true, title: 'Detected infections only. People with infection who were not tested are not counted, so the true burden is higher by an unknown amount.' },
+    el('div', { class: 'bigrow' },
+      el('span', { class: 'big' }, rate == null ? 'Not shown' : '≥ ' + rate.toFixed(1), el('small', { text: rate == null ? 'fewer than 5 detected' : 'detected per 1,000 a year' })),
+      share == null ? null : el('span', { class: 'big second' }, pct(share), el('small', { text: 'of tests positive' }))),
+    el('div', { class: 'floor', role: 'img', 'aria-label': rate == null ? 'Not shown' : `At least ${rate.toFixed(1)} detected infections per 1,000 people a year. Infections in people not tested are unknown.` },
+      el('i', { style: `width:${rate == null ? 0 : Math.round(clamp(rate / 25, 0.03, 0.85) * 100)}%` }), el('span', { text: 'not tested: unknown' })));
+}
 function renderVerdict(u) {
   const v = $('#verdict'); v.replaceChildren();
   if (!u) {
-    const comm = state.level === 'communities', box = el('div', { class: 'card empty' }, el('h2', { text: comm && !state.zoom ? 'Select a region, then a community' : comm ? 'Select a community' : 'Select a region' }), el('div', { class: 'sub', text: 'Each place is read on two channels:' }));
-    plane(box); v.append(box);
+    const B = DATA.burden, all = B.positivity.find(r => r.group === 'All presentations') || B.positivity[0], yrs = `${DATA.meta.data.from.slice(0, 4)} to ${DATA.meta.data.to.slice(0, 4)}`;
+    v.append(el('div', { class: 'card verdict' },
+      el('div', { class: 'vhead' }, el('div', {}, el('h2', { text: `All ${DATA.meta.communities} communities` }), el('div', { class: 'sub', text: 'Select a place on the map for its outbreak probability, confidence and what to consider.' }))),
+      el('div', { class: 'outs' }, burdenOut('Observed burden, ' + yrs, B.detection.detected_per_1000[0], all.poct_observed[0]))));
     return;
   }
-  const st = statusOf(u), w = u.weekly, t = state.week, n8 = w.n8[t], pr = w.p_rise[t];
-  const pts = ratioPts(w, t - 11, t), cur = pts.length && pts[pts.length - 1].i === t, pe = n8 ? w.e8[t] / n8 : 0, iv = cur && pe ? interval(w.y8[t], n8).map(x => x / pe) : null;
-  const ph = el('div', { class: 'vplane' });
-  plane(ph, { paths: [{ pts, color: 'var(--ink2)', width: 1.5, end: cur ? st : null, whisker: iv }], label: `${u.name} on the two-channel plane over the last 12 weeks. ${STATUS[st].label}.` });
-  const meter = (k, frac, color, val) => el('div', { class: 'meter' }, el('span', { class: 'mlab', text: k }), el('span', { class: 'track' }, el('i', { style: `width:${Math.round(clamp(frac, 0, 1) * 100)}%;background:${color}` })), el('b', { text: val }));
-  const btn = el('button', { type: 'button', class: 'evbtn', id: 'evbtn', 'aria-expanded': String(state.evidence), 'aria-controls': 'evidence' }, el('span', { text: state.evidence ? 'Hide evidence' : 'Show evidence' }), el('span', { class: 'car', text: '▼', 'aria-hidden': 'true' }));
+  const st = statusOf(u), w = u.weekly, t = state.week, n8 = w.n8[t], pr = w.p_rise[t], A = wording(u), yr = yearOf(u);
+  const blind = st === 2, ratio = n8 / u.tests_needed, lvl = ratio >= 1 ? 2 : ratio >= 0.5 ? 1 : 0, hideY = small(yr.y) || small(yr.n - yr.y) || !yr.n;
+  const full = el('div', { class: 'actfull', 'aria-live': 'polite' });
+  const acts = ACT[st].map((a, i) => { const b = el('button', { type: 'button', class: 'act', 'aria-expanded': 'false', text: a }); b.onclick = () => { const open = b.getAttribute('aria-expanded') === 'true'; acts.forEach(x => x.setAttribute('aria-expanded', 'false')); b.setAttribute('aria-expanded', String(!open)); full.textContent = open ? '' : (A.act[i] || A.act[0]); }; return b; });
+  const btn = el('button', { type: 'button', class: 'evbtn', id: 'evbtn', 'aria-expanded': String(state.evidence), 'aria-controls': 'evidence' }, el('span', { text: state.evidence ? 'Hide details' : 'Details' }), el('span', { class: 'car', text: '▼', 'aria-hidden': 'true' }));
   btn.onclick = () => { state.evidence = !state.evidence; renderSituation(); $('#evbtn').focus({ preventScroll: true }); if (state.evidence) $('#evidence').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   v.append(el('div', { class: 'card verdict' },
     el('div', { class: 'vhead' }, el('div', {}, el('h2', { text: u.name }), el('div', { class: 'sub', text: whereLine(u) }))),
     el('div', { class: 'vstatus', style: `box-shadow: inset 4px 0 0 ${STATUS[st].color}` }, glyph(st, 34), el('div', {}, el('div', { text: STATUS[st].label }), el('div', { class: 'sub', style: 'font-weight:400', text: 'Week of ' + fmtDate(DATA.meta.weeks[t]) }))),
-    ph,
-    el('div', { class: 'meters' },
-      meter('Real rise?', pr, 'var(--alt)', pct(pr) + ' likely'),
-      meter('Enough tests?', n8 / u.tests_needed, 'var(--obs)', `${count(n8)} of ${u.tests_needed} needed`)),
-    el('div', { class: 'acts' }, el('span', { class: 'k', text: 'Consider (human review)' }), ...ACT[st].map(a => el('span', { class: 'act', text: a }))),
+    el('div', { class: 'outs' },
+      out('Outbreak probability', { title: A.conf }, el('div', { class: 'big', text: blind ? '–' : pct(pr) }), el('span', { class: 'track' }, el('i', { style: `width:${blind ? 0 : Math.round(pr * 100)}%;background:var(--obs)` })), el('div', { class: 'sub', text: blind ? 'Too few tests to tell' : 'Chance of a real rise in infection' })),
+      out('Confidence', { title: A.need[0] }, el('div', { class: 'big', text: ['Low', 'Medium', 'High'][lvl] }), el('div', { class: 'lvl', 'aria-hidden': 'true' }, ...[0, 1, 2].map(i => el('i', { class: i <= lvl ? 'on' : '' }))), el('div', { class: 'sub', text: `${count(n8)} of ${u.tests_needed} tests needed` })),
+      burdenOut('Observed burden, last 12 months', hideY ? null : yr.y / u.pop * 1000, hideY ? null : yr.y / yr.n),
+      out('Consider (for human review)', { wide: true }, el('div', { class: 'acts' }, ...acts, full))),
     btn));
 }
 function evidenceCharts(host, w, h, labels, marker, band) {
@@ -854,7 +948,9 @@ function statusStrip(sc, band, wl) {
   return strip;
 }
 const stripLegend = codes => { const lg = el('div', { class: 'legend' }); codes.forEach(c => lg.append(el('span', {}, el('i', { class: 'k' + c, style: `background:${STATUS[c].color}` }), STATUS[c].label))); return lg; };
+let proofT = null;
 function renderProof() {
+  clearInterval(proofT); proofT = null;
   const root = $('#tab-proof'); root.replaceChildren();
   const D = demoData(), isRegion = demoIsRegion(D), E = DATA.evaluation, wl = weekLabels();
   const pairKeys = ['testing_surge', 'outbreak_more'], pair = pairKeys.map(k => D.scenarios.find(s => s.key === k));
@@ -885,33 +981,62 @@ function renderProof() {
     return p;
   };
   const R = k => E.region.rows.find(r => r.scenario === k), ts = R('testing_surge'), om = R('outbreak_more');
-  const bandName = Object.keys(E.bands).find(b => b === 'Under 3,000 people') || Object.keys(E.bands)[0];
-  const g1 = E.power_grid.find(g => g.multiplier === 1 && g.k === 2), g4 = E.power_grid.find(g => g.multiplier === 4 && g.k === 2);
   const val = (v, cap) => el('span', {}, v, cap ? el('small', { text: cap }) : null), arrow = () => el('span', { class: 'arrow', text: '→', 'aria-hidden': 'true' });
-  const nums = el('div', { class: 'nums' },
+  // The testing-rate explorer: how often a doubling in one community is flagged, by how much testing is done.
+  const bands = Object.keys(E.bands), mults = [...new Set(E.power_grid.map(g => g.multiplier))];
+  const pbody = el('div', { class: 'pbars' }), pseg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Testing rate' });
+  const drawP = () => {
+    const g = E.power_grid.find(x => x.multiplier === state.mult && x.k === 2) || E.power_grid[0];
+    pseg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === state.mult)));
+    pbody.replaceChildren(...bands.map(bn => el('div', { class: 'meter' }, el('span', { class: 'mlab', text: bn }), el('span', { class: 'track' }, el('i', { style: `width:${Math.round(g.power[bn] * 100)}%;background:var(--obs)` })), el('b', { text: pct(g.power[bn]) }))));
+  };
+  mults.forEach(mu => { const b = el('button', { type: 'button', 'data-m': mu, text: mu === 1 ? 'Today' : mu + '× testing' }); b.onclick = () => { state.mult = mu; drawP(); }; pseg.append(b); });
+  drawP();
+  const nums = el('div', { class: 'nums3' },
     el('div', { class: 'numt hero' }, el('div', { class: 'big' }, val(pct(ts.count_cusum.signal), 'count alarm'), arrow(), val(pct(ts.two_channel.signal), 'ours')),
       el('div', { class: 'lab', text: 'False outbreak alarms when only testing doubles' }), el('div', { class: 'sub', text: 'Region, 12 weeks' })),
-    el('div', { class: 'numt' }, el('div', { class: 'big' }, val(pct(om.two_channel.signal)), el('span', { class: 'unit2', text: `in ${om.two_channel.median_delay_weeks} weeks` })),
+    el('div', { class: 'numt hero' }, el('div', { class: 'big' }, val(pct(om.two_channel.signal)), el('span', { class: 'unit2', text: `in ${om.two_channel.median_delay_weeks} weeks` })),
       el('div', { class: 'lab', text: 'Real doublings flagged' }), el('div', { class: 'sub', text: 'Region, median weeks to signal' })),
-    el('div', { class: 'numt' }, el('div', { class: 'big' }, val(pct(g1.power[bandName]), 'today'), arrow(), val(pct(g4.power[bandName]), '4× testing')),
-      el('div', { class: 'lab', text: 'Doubling caught in one small community' }), el('div', { class: 'sub', text: `${bandName}, 12 weeks` })));
+    el('div', { class: 'numt' }, el('div', { class: 'lab', style: 'font-weight:650;margin-bottom:8px', text: 'One community alone: how much testing does it take?' }), pseg, pbody,
+      el('div', { class: 'sub', style: 'margin-top:8px', text: 'Share of doublings flagged in 12 weeks, by population served' })));
+  // The plane with a week scrubber. Only the plane and the two readouts are redrawn, so the slider keeps its focus while dragged.
+  const steps = pair[0].duration; if (state.step == null || state.step > steps) state.step = steps;
+  const SC = [[pair[0], 'var(--st-testing)', 'Only testing doubled', 'below'], [pair[1], 'var(--st-outbreak)', 'Infection doubled', 'above']];
+  const ph = el('div'), live = el('div', { class: 'livecol' }), wkLab = el('b', { class: 'wk' });
+  const rng = el('input', { type: 'range', min: 0, max: steps, step: 1, 'aria-label': 'Week of the scenario' }), playB = el('button', { type: 'button', class: 'playbtn' });
+  const draw = () => {
+    const i = D.start - 1 + state.step;
+    ph.replaceChildren(); live.replaceChildren();
+    plane(ph, { width: 760, height: 330, x: [0.4, 3], y: [0.62, 2.1], iso: 2,
+      label: `Two simulated scenarios in ${D.community} on the two-channel plane, week ${state.step} of ${steps}. When only testing doubles the path moves right. When infection doubles the path moves up. A count alarm fires on both.`,
+      paths: SC.map(([sc, color, label, side]) => { const all = ratioPts(sc, D.start - 1, endOf(sc), wl), pts = all.filter(d => d.i <= i); return { pts, ghost: all, color, label, side, end: sc.status[Math.min(i, endOf(sc))], bell: pts.findIndex(d => d.i === sc.count_cusum) }; }) });
+    SC.forEach(([sc, color, label]) => {
+      const j = Math.min(i, endOf(sc)), x = sc.mu8[j] > 0 ? sc.n8[j] / sc.mu8[j] : 0, y = sc.e8[j] > 0 ? sc.y8[j] / sc.e8[j] : 0;
+      live.append(el('div', { class: 'pane livecard' }, el('h3', {}, el('i', { class: 'sw', style: `background:${color}` }), label), eqRow(x, y), liveRows(sc.count_cusum != null && sc.count_cusum <= j, sc.status[j])));
+    });
+    rng.value = state.step; wkLab.textContent = state.step ? `Week ${state.step} of ${steps}` : 'Before it starts';
+    playB.textContent = proofT ? '❚❚ Pause' : '▶ Play';
+  };
+  const stop = () => { clearInterval(proofT); proofT = null; draw(); };
+  playB.onclick = () => { if (proofT) return stop(); if (state.step >= steps) state.step = 0; proofT = setInterval(() => { if (state.step >= steps || state.tab !== 'proof') return stop(); state.step++; draw(); }, 550); draw(); };
+  rng.oninput = () => { clearInterval(proofT); proofT = null; state.step = +rng.value; draw(); };
+  draw();
   const [a0, a1] = pair.map(s => alarm(s.count_cusum, s).on), [e0, e1] = pair.map(s => STATUS[s.status[endOf(s)]].label);
   const take = a0 && a1 && e0 !== e1 ? 'Same count alarm. Different truth.'
     : (a0 && a1 ? 'A count alarm fires in both. ' : a0 || a1 ? `A count alarm fires in ${a0 ? 'the first' : 'the second'} only. ` : 'A count alarm fires in neither. ') + (e0 !== e1 ? `The two-channel method tells them apart.` : `The two-channel method ends both on "${e0}".`);
-  const track = (sc, color, label, side) => { const pts = ratioPts(sc, D.start - 1, endOf(sc), wl); return { pts, color, label, side, end: sc.status[endOf(sc)], bell: pts.findIndex(d => d.i === sc.count_cusum) }; };
-  const ph = el('div', { class: 'pane planebox' });
-  plane(ph, { width: 760, height: 330, x: [0.4, 3], y: [0.62, 2.1], iso: true, paths: [track(pair[0], 'var(--st-testing)', 'Only testing doubled', 'below'), track(pair[1], 'var(--st-outbreak)', 'Infection doubled', 'above')],
-    label: `Two simulated scenarios in ${D.community} on the two-channel plane. When only testing doubles the path moves right and ends on ${e0}. When infection doubles the path moves up and ends on ${e1}. A count alarm fires on both.` });
-  ph.append(el('div', { class: 'pleg' }, el('span', {}, el('i'), 'Count alarm fires'), el('span', {}, el('i', { class: 'dash' }), ' Same number of positives along this line'), el('span', { text: 'Each dot is one week (8-week window)' })));
   root.append(el('div', { class: 'card' },
     el('div', { class: 'row between', style: 'align-items:flex-start' },
       el('div', { style: 'flex:1;min-width:280px' }, el('h2', { class: 'takeaway', text: take }),
-        el('div', { class: 'row', style: 'gap:8px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('span', { class: 'sub', text: `${D.community}, same weeks, two truths` }))), lvl),
-    el('div', { class: 'top' }, ph, nums),
-    el('div', { style: 'margin-top:14px' }, stripLegend([0, 1, 2, 3, 4])),
-    el('div', { class: 'cmp' }, pane(pair[0]), pane(pair[1])),
-    el('p', { class: 'sub', style: 'margin:12px 2px 0', text: `Injected into ${D.community}'s real 2025 data for the shaded weeks. One example, same seed; rates are in the three figures.` })));
-  const ex = el('details', { class: 'card explore' }, el('summary', { text: `All ${D.scenarios.length} scenarios, one at a time` })), body = el('div');
+        el('div', { class: 'row', style: 'gap:8px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('span', { class: 'sub', text: `${D.community}, same weeks, two truths. Press Play.` }))), lvl),
+    el('div', { class: 'top' },
+      el('div', { class: 'pane planebox' }, ph, el('div', { class: 'scrub' }, playB, rng, wkLab),
+        el('div', { class: 'pleg' }, el('span', {}, el('i'), 'Count alarm fires'), el('span', {}, el('i', { class: 'dash' }), ' Same number of positives along this line'), el('span', { text: 'One dot per week (8-week window)' }))),
+      live),
+    nums,
+    el('p', { class: 'sub', style: 'margin:12px 2px 0', text: `Injected into ${D.community}'s real 2025 data. One example, same seed; the rates are in the figures above.` })));
+  root.append(el('details', { class: 'card explore' }, el('summary', { text: 'Week by week: tests done and status' }),
+    el('div', {}, stripLegend([0, 1, 2, 3, 4]), el('div', { class: 'cmp' }, pane(pair[0]), pane(pair[1])))));
+  const ex = el('details', { class: 'card explore', id: 'explorer' }, el('summary', { text: `All ${D.scenarios.length} scenarios, one at a time` })), body = el('div');
   ex.open = state.explore; ex.append(body);
   ex.addEventListener('toggle', () => { state.explore = ex.open; if (ex.open && !body.childNodes.length) renderExplorer(body, D); syncHash(); });
   root.append(ex);
@@ -970,14 +1095,34 @@ function renderEvaluation(root) {
     el('td', { class: 'n', text: pct(r.count_threshold.signal) }), el('td', { class: 'n', text: pct(r.count_cusum.signal) }), el('td', { class: 'n', text: pct(r.two_channel.signal) }),
     el('td', { class: 'n', text: r.two_channel.signal >= 0.1 ? (r.two_channel.median_delay_weeks ?? '–') : '–' }), el('td', { class: 'n', text: pct(r.labels['Increasing observed burden']) }),
     el('td', { class: 'n', text: pct(r.labels['More testing, positivity stable']) }), el('td', { class: 'n', text: pct(r.labels['Insufficient surveillance coverage']) }))));
-  root.append(el('div', { class: 'card' }, el('div', { class: 'row between', style: 'margin-bottom:6px' }, el('h2', { text: 'Stress tests: share of simulated runs in which each method signalled', style: 'margin:0' }), lvl),
-    el('div', { class: 'scroll' }, tb),
-    el('p', { class: 'sub', style: 'margin-top:8px', text: 'The first row is a full year with no change, so it shows false signals per year. The count rule is the common "4-week count above mean + 2 SD". The count CUSUM is tuned to the same false-signal rate as the two-channel method. A count method cannot separate a testing surge from an outbreak: its alarm rates for the two are almost the same.' })));
+  const stress = el('div', { class: 'stress' });
+  E[state.evalLevel].rows.forEach(r => {
+    const stack = el('span', { class: 'stack' }); let top = 0;
+    STATUS.forEach((st, c) => { const v = r.end_state[st.label] || 0; if (v > (r.end_state[STATUS[top].label] || 0)) top = c; if (v >= 0.005) stack.append(el('i', { style: `flex:${v} 0 0;background:${st.color}`, title: `${st.label}: ${pct(v)} of runs` })); });
+    const b = el('button', { type: 'button', class: 'srow', title: 'Open this scenario' },
+      el('span', { class: 'sl' }, el('b', { text: r.label }), el('span', { class: 'sub', text: 'Truth: ' + TRUTH[r.truth].toLowerCase() })),
+      el('span', { class: 'sk', text: 'Count alarm' }), el('span', { class: 'track' }, el('i', { style: `width:${r.count_cusum.signal * 100}%;background:var(--ink2)` })), el('span', { class: 'sv', text: pct(r.count_cusum.signal) + ' fire' }),
+      el('span', { class: 'sk', text: 'Two-channel' }), stack, el('span', { class: 'sv', text: `${pct(r.end_state[STATUS[top].label])} ${STATUS[top].label}` }));
+    b.onclick = () => { state.scenario = r.scenario; state.explore = true; state.demoLevel = state.evalLevel; showTab('proof'); requestAnimationFrame(() => { const x = $('#explorer'); if (x) x.scrollIntoView({ block: 'start' }); }); };
+    stress.append(b);
+  });
+  root.append(el('div', { class: 'card' }, el('div', { class: 'row between', style: 'margin-bottom:6px' }, el('h2', { text: 'Stress tests: what each method says when we know the truth', style: 'margin:0' }), lvl),
+    stripLegend([0, 1, 2, 3, 4]), stress,
+    el('p', { class: 'sub', style: 'margin-top:8px', text: 'Count alarm: share of simulated runs in which a CUSUM on positive counts fires within 12 weeks. Two-channel: status at the end of the 12 weeks. Select a row to open that scenario.' }),
+    el('details', {}, el('summary', { text: 'Full table' }), el('div', { class: 'scroll' }, tb),
+      el('p', { class: 'sub', style: 'margin-top:8px', text: 'The first row is a full year with no change, so it shows false signals per year. The count rule is the common "4-week count above mean + 2 SD". The count CUSUM is tuned to the same false-signal rate as the two-channel method. A count method cannot separate a testing surge from an outbreak: its alarm rates for the two are almost the same.' }))));
   const pg = el('table'), bands = Object.keys(E.bands);
   pg.append(el('tr', {}, el('th', { text: 'Tests per 1,000 people per year' }), el('th', { text: 'Outbreak size' }), ...bands.map(b => el('th', { class: 'n', text: `${b} (${E.bands[b]} communities)` })), el('th', { class: 'n', text: 'Median weeks to signal' })));
   E.power_grid.forEach(g => pg.append(el('tr', {}, el('td', { text: `${g.tests_per_1000}${g.multiplier === 1 ? ' (current)' : ` (${g.multiplier}x current)`}` }), el('td', { text: `Infection x${g.k}` }), ...bands.map(b => el('td', { class: 'n', text: pct(g.power[b]) })), el('td', { class: 'n', text: g.delay ?? '–' }))));
-  root.append(el('div', { class: 'card' }, el('h2', { text: 'How much testing would community-level detection take?' }),
-    el('p', { class: 'sub', text: 'Chance that a single community raises a potential-outbreak signal within 12 weeks, by testing rate and outbreak size, at the same false-signal rate. This is the evidence for where more testing would buy earlier warning.' }), el('div', { class: 'scroll' }, pg)));
+  const ks = [...new Set(E.power_grid.map(g => g.k))], kseg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Outbreak size' });
+  ks.forEach(k => { const b = el('button', { type: 'button', 'aria-pressed': String(state.ksize === k), text: `Infection ×${k}` }); b.onclick = () => { state.ksize = k; renderMethods(); }; kseg.append(b); });
+  const heat = el('table', { class: 'heat' });
+  heat.append(el('tr', {}, el('th', { text: 'Testing rate' }), ...bands.map(b => el('th', { class: 'n', text: `${b} (${E.bands[b]} communities)` }))));
+  E.power_grid.filter(g => g.k === state.ksize).forEach(g => heat.append(el('tr', {}, el('td', { text: g.multiplier === 1 ? `Today (${g.tests_per_1000} per 1,000 a year)` : `${g.multiplier}× today` }),
+    ...bands.map(b => el('td', { class: 'n hc', title: `${pct(g.power[b])} of doublings flagged within 12 weeks`, style: `background:color-mix(in srgb, var(--obs) ${Math.round(g.power[b] * 90)}%, transparent);${g.power[b] > 0.75 ? 'color:#fff' : ''}`, text: pct(g.power[b]) })))));
+  root.append(el('div', { class: 'card' }, el('div', { class: 'row between', style: 'margin-bottom:6px' }, el('h2', { text: 'How much testing would community-level detection take?', style: 'margin:0' }), kseg),
+    el('p', { class: 'sub', text: 'Chance that a single community raises a potential-outbreak signal within 12 weeks, at the same false-signal rate. Darker is more likely.' }), heat,
+    el('details', {}, el('summary', { text: 'Full table' }), el('div', { class: 'scroll' }, pg))));
   const R = E.real, rt = el('table');
   rt.append(el('tr', {}, el('th', { text: `Real data, ${R.weeks} monitored weeks, ${DATA.meta.communities} communities` }), el('th', { class: 'n', text: 'Communities that signalled' }), el('th', { class: 'n', text: 'Expected by chance' })));
   [['Potential outbreak', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]].forEach(([a, b, c]) => rt.append(el('tr', {}, el('td', { text: a }), el('td', { class: 'n', text: b }), el('td', { class: 'n', text: c }))));
@@ -1051,9 +1196,9 @@ function renderMethods() {
 }
 
 /* ---------- wiring ---------- */
-const TABS = [['situation', 'This week', renderSituation], ['proof', 'Does it work?', renderProof], ['methods', 'Evidence and methods', renderMethods]];
+const TABS = [['situation', '← Map', renderSituation], ['proof', 'Does it work?', renderProof], ['methods', 'Evidence and methods', renderMethods]];
 function showTab(id) {
-  state.tab = id;
+  state.tab = id; document.body.dataset.tab = id;
   TABS.forEach(([k, , fn]) => { $('#tab-' + k).classList.toggle('hide', k !== id); if (k === id) fn(); });
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === id)));
 }
@@ -1112,9 +1257,18 @@ function setTheme() {
 $('#theme').onclick = () => { state.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = state.theme; setTheme(); syncHash(); };
 if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => { if (!state.theme) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; setTheme(); } });
 TABS.forEach(([k, label]) => { const b = el('button', { type: 'button', role: 'tab', 'data-k': k, text: label }); b.onclick = () => showTab(k); $('#tabs').append(b); });
+$('#more').onclick = () => showTab('proof');
 $('#gen').textContent = 'Data to ' + fmtDate(DATA.meta.data.to);
 const wk = $('#week'); wk.max = DATA.meta.weeks.length - 1;
-wk.oninput = () => { state.week = +wk.value; renderSituation(); };
+let weekT = null;
+const stopWeeks = () => { clearInterval(weekT); weekT = null; $('#playw').textContent = '▶ Play'; };
+wk.oninput = () => { if (weekT) stopWeeks(); state.week = +wk.value; renderSituation(); };
+$('#playw').onclick = () => {
+  if (weekT) return stopWeeks();
+  const last = DATA.meta.weeks.length - 1; if (state.week >= last) state.week = 0;
+  $('#playw').textContent = '❚❚ Pause'; renderSituation();
+  weekT = setInterval(() => { if (state.week >= last || state.tab !== 'situation') return stopWeeks(); state.week++; renderSituation(); }, 220);
+};
 $('#suppress').onchange = e => { state.suppress = e.target.checked; renderSituation(); };
 document.querySelectorAll('#level button').forEach(b => b.onclick = () => { if (state.level === b.dataset.v) return; state.level = b.dataset.v; state.unit = null; state.zoom = null; state.filter = null; renderSituation(); });
 document.querySelectorAll('#view button').forEach(b => b.onclick = () => { state.view = b.dataset.v; renderSituation(); });
