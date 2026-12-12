@@ -4,7 +4,7 @@ Strep A surveillance and care-pathway dashboard for community-controlled health 
 
 ## Start here
 
-[Two-minute presentation and judge questions](docs/PITCH.md) · [Guide to every tab](docs/TAB_GUIDE.md)
+[Two-minute presentation and judge questions](docs/STREAPAHEAD_PITCH.md) · [Guide to every tab](docs/TAB_GUIDE.md)
 
 Choose **Start guided demo** for a six-step tour. **Share this view** copies area filters and the current workspace. A report draft stays in its browser tab. The public test closes on 13 December 2026 at 2:59 pm Perth time.
 

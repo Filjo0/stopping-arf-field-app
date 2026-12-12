@@ -1,6 +1,6 @@
 # StreapAhead | What each tab does
 
-[Open the temporary test site](https://filjo0.github.io/stopping-arf-field-app/) · [Read the presentation script](PITCH.md)
+[Open the temporary test site](https://filjo0.github.io/stopping-arf-field-app/) · [Read the presentation script](STREAPAHEAD_PITCH.md)
 
 Everything here describes invented communities and synthetic records. A signal is a reason for a service to review its data. No screen diagnoses a person or assesses individual risk.
 

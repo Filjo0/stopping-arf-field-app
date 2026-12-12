@@ -94,7 +94,7 @@ The challenge has three levels: Bronze, then Silver, then Gold. "A great Bronze 
 | Gold | Review and fix | Staff correct a flagged record, a supervisor approves it, and the audit log keeps both (the GIM Suite pattern) | Flags from Silver |
 | Gold | Follow-up gaps | Untreated positives, open referrals and missed BPG doses as a clinic worklist | gas_treatment, gas_outcomes, prophylaxis_doses |
 
-**Live demonstration** — Use the [two-minute pitch](PITCH.md) with the six-step tour, followed by a minute of questions. See the [tab guide](TAB_GUIDE.md) for controls, example figures and interpretation.
+**Live demonstration** — Use the [two-minute pitch](STREAPAHEAD_PITCH.md) with the six-step tour, followed by a minute of questions. See the [tab guide](TAB_GUIDE.md) for controls, example figures and interpretation.
 
 ## Where AI helps
 
