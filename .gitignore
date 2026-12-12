@@ -1,5 +1,7 @@
 # Data (keep datasets out of the repo)
 data/
+# Exception: the hackathon synthetic dataset (CC BY-NC, no real people)
+!strep-a-synthetic/data/
 *.xlsx
 *.parquet
 
