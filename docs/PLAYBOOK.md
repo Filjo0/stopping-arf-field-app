@@ -55,7 +55,7 @@ A dashboard that turns point-of-care testing into surveillance a health service 
 
 **Why the analyser matters:** the cobas Liat runs the PCR itself in about 15–20 minutes and sends an HL7 result message that carries only a sample ID, never a name. That's an automatic, near real-time, de-identified feed: surveillance with no extra data entry. People still swab, consent, link the sample to the child, treat and follow up, and that's where the delays and errors come from.
 
-**Who it's for:** many users, one product. Five work in it, others receive approved outputs, and the ACCHO governs all of it. Based on Saad's user analysis ([DATA_USERS.md](DATA_USERS.md)) plus four users we added.
+**Who it's for:** many users, one product. Most work in it, some only receive approved outputs, and the ACCHO governs all of it. Based on Saad's user analysis ([DATA_USERS.md](DATA_USERS.md)) plus four users we added.
 
 | User | What they get | Level |
 | --- | --- | --- |
