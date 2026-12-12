@@ -327,6 +327,31 @@ button.act:hover, button.act[aria-expanded="true"] { background: var(--wash2); }
   .mapnote { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .mk .gl, .evbtn .car { transition: none; } }
+/* Two-column layout used by the Clinic view and the rollout comparison. */
+.grid2 { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 12px; align-items: start; }
+#clinic-print { display:none }
+@media screen {
+  body.print-clinic #clinic-print { display:block; position:absolute; left:-10000px; top:0; visibility:hidden; }
+}
+@page { size:A4 portrait; margin:13mm }
+@media print {
+  body.print-clinic > :not(#clinic-print) { display:none !important }
+  body.print-clinic { background:white; color:#17324d }
+  body.print-clinic #clinic-print {
+    display:block; --surface:white; --border:#bdc9d3; --grid:#d8dfe5; --ink:#17324d; --ink2:#405267;
+    font:10pt/1.32 "Segoe UI",sans-serif; overflow-wrap:anywhere;
+    print-color-adjust:exact; -webkit-print-color-adjust:exact
+  }
+  #clinic-print h1 { font-size:17pt; margin:0 0 3pt }
+  #clinic-print h2 { font-size:12pt; margin:0 0 5pt }
+  #clinic-print .sub, #clinic-print footer { font-size:8.5pt; color:#405267 }
+  #clinic-print .stat { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5pt; margin:9pt 0 }
+  #clinic-print .stat .v { font-size:16pt }
+  #clinic-print .card { padding:7pt; margin-bottom:6pt; break-inside:avoid }
+  #clinic-print .stat .card { margin:0 }
+  #clinic-print p { margin:4pt 0; white-space:pre-wrap }
+  #clinic-print footer { margin-top:9pt; border-top:1pt solid #17324d; padding-top:5pt }
+}
 </style>
 </head>
 <body>
@@ -379,6 +404,8 @@ button.act:hover, button.act[aria-expanded="true"] { background: var(--wash2); }
     </div>
     <div id="evidence"></div>
   </section>
+  <section id="tab-clinic" class="hide" role="tabpanel" aria-label="Clinic view"></section>
+  <section id="tab-impact" class="hide" role="tabpanel" aria-label="Did rapid testing help?"></section>
   <section id="tab-proof" class="hide" role="tabpanel" aria-label="Does it work?"></section>
   <section id="tab-methods" class="hide" role="tabpanel" aria-label="Evidence and methods"></section>
 </main>
@@ -410,7 +437,7 @@ const STATUS = [
   { label: 'More testing, positivity stable', icon: '+', color: 'var(--st-testing)' },
   { label: 'Insufficient surveillance coverage', icon: '?', color: 'var(--st-insufficient)' },
   { label: 'Increasing observed burden', icon: '↗', color: 'var(--st-increasing)' },
-  { label: 'Potential outbreak', icon: '!', color: 'var(--st-outbreak)' },
+  { label: 'Unusual positivity, review', icon: '!', color: 'var(--st-outbreak)' },
 ];
 /* Each status has its own shape as well as its own colour and icon, so it never rests on colour alone:
    circle, rounded square, hollow ring, triangle, diamond. The same glyph is used on the map, in lists and in the text. */
@@ -434,7 +461,7 @@ function glyph(code, size = 18, opt = {}) {
 }
 const chip = (code, withLabel = true, size = 18) => el('span', { class: 'chip' }, glyph(code, size), el('span', { class: withLabel ? '' : 'vh', text: STATUS[code].label }));
 const state = { tab: 'situation', level: 'communities', week: DATA.meta.weeks.length - 1, unit: null, zoom: null, filter: null, view: 'map', evidence: false, suppress: true,
-  demoLevel: DATA.demo_region ? 'region' : 'community', scenario: 'testing_surge', explore: false, method: 'evaluation', evalLevel: 'community', step: null, mult: 1, ksize: 2, theme: (/theme=(light|dark)/.exec(location.hash) || [])[1] || null };
+  demoLevel: DATA.demo_region ? 'region' : 'community', scenario: 'testing_surge', explore: false, method: 'evaluation', evalLevel: 'region', step: null, mult: 1, ksize: 2, theme: (/theme=(light|dark)/.exec(location.hash) || [])[1] || null };
 const small = v => state.suppress && state.level === 'communities' && v > 0 && v < 5;
 const count = v => small(v) ? 'under 5' : String(v);
 const DEFAULTS = { ...state, theme: null };
@@ -523,6 +550,379 @@ function interval(y, n) {
   return [Math.max(0, mean - 1.645 * sd), Math.min(1, mean + 1.645 * sd)];
 }
 
+/* ---------- Clinic view: care pathway, time to treatment, approved read-out ---------- */
+const CV = DATA.clinic, V = CV.visits;
+const cstate = { scope: null, dg: 'all', period: '3m', hide: true };
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+const dataToMonth = CV.data_to.slice(0, 7), lastDay = new Date(+CV.data_to.slice(0, 4), +CV.data_to.slice(5, 7), 0).getDate();
+const partialIdx = +CV.data_to.slice(8, 10) < lastDay ? CV.months.indexOf(dataToMonth) : -1;
+const lastFull = partialIdx >= 0 ? partialIdx - 1 : CV.months.length - 1;
+const PERIODS = {
+  '1m': { label: 'Latest complete month', from: lastFull, to: lastFull },
+  '3m': { label: 'Last 3 complete months', from: lastFull - 2, to: lastFull },
+  '12m': { label: 'Last 12 complete months', from: lastFull - 11, to: lastFull },
+  'all': { label: 'Whole period (2023 to 2025)', from: 0, to: CV.months.length - 1 },
+};
+const mName = i => new Date(CV.months[i] + '-01T00:00:00').toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
+const periodText = p => p.from === p.to ? mName(p.from) : `${mName(p.from)} to ${mName(p.to)}`;
+function scopeComms() {
+  const s = cstate.scope;
+  if (s === 'all') return CV.communities.map((_, i) => i);
+  if (s.startsWith('r:')) return CV.communities.map((c, i) => c.region === s.slice(2) ? i : -1).filter(i => i >= 0);
+  return [+s.slice(2)];
+}
+function scopeName() {
+  const s = cstate.scope;
+  if (s === 'all') return 'All program communities';
+  if (s.startsWith('r:')) return CV.communities.find(c => c.region === s.slice(2)).region_name;
+  return CV.communities[+s.slice(2)].name;
+}
+function rows(from, to) {
+  const cs = new Set(scopeComms()), out = [];
+  for (let i = 0; i < V.c.length; i++) {
+    if (!cs.has(V.c[i]) || V.m[i] < from || V.m[i] > to) continue;
+    if (cstate.dg === 'skin' && V.dg[i] !== 0) continue;
+    if (cstate.dg === 'throat' && V.dg[i] !== 1) continue;
+    out.push(i);
+  }
+  return out;
+}
+function measures(ix) {
+  const pos = ix.filter(i => V.r[i] === 3), treated = pos.filter(i => V.tr[i] === 1);
+  const days = treated.map(i => V.dt[i]).filter(d => d >= 0);
+  const ref = ix.filter(i => V.rf[i] === 1);
+  return {
+    visits: ix.length, people: new Set(ix.map(i => V.p[i])).size,
+    tested: ix.filter(i => V.t[i] > 0).length, valid: ix.filter(i => V.r[i] >= 2).length,
+    noValid: ix.filter(i => V.r[i] === 1).length, pos: pos.length, neg: ix.filter(i => V.r[i] === 2).length,
+    treated: treated.length, sameDay: treated.filter(i => V.dt[i] === 0).length, medDays: median(days),
+    referred: ref.length, followed: ref.filter(i => V.fu[i] === 1).length,
+    hPoct: median(ix.filter(i => V.t[i] === 1 && V.h[i] >= 0).map(i => V.h[i])),
+    hCult: median(ix.filter(i => V.t[i] === 2 && V.h[i] >= 0).map(i => V.h[i])),
+  };
+}
+const hidden = v => cstate.hide && v > 0 && v < 5;
+const n = v => hidden(v) ? '<5' : v.toLocaleString();
+const share = (a, b) => !b || hidden(a) || hidden(b) ? '–' : Math.round(100 * a / b) + '%';
+const num1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toLocaleString();
+
+function monthlyCsv(period) {
+  const fields = ['visits','people','valid','pos','treated','sameDay','referred','followed'];
+  const lines = [['scope','presentation','month','partial_month','visits','people','valid','positive','treated','same_day','referred','followed_up']];
+  for (let m = period.from; m <= period.to; m++) {
+    const metrics = measures(rows(m, m));
+    lines.push([scopeName(), cstate.dg, CV.months[m], m === partialIdx ? 'yes' : 'no',
+      ...fields.map(key => hidden(metrics[key]) ? '<5' : metrics[key])]);
+  }
+  const escape = value => '"' + String(value).replaceAll('"','""') + '"';
+  return lines.map(line => line.map(escape).join(',')).join('\r\n') + '\r\n';
+}
+
+function downloadMonthly(period) {
+  const url = URL.createObjectURL(new Blob(['\uFEFF', monthlyCsv(period)], {type:'text/csv;charset=utf-8'}));
+  const link = el('a', {href:url, download:'synthetic-aggregates-' + CV.months[period.from] + '-' + CV.months[period.to] + '.csv'});
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function matchingApproval(records, period, audience, currentText) {
+  return records.slice().reverse().find(r => r.scope === scopeName() && r.period === periodText(period)
+    && r.presentations === cstate.dg && r.masked === cstate.hide && r.audience === audience
+    && r.final_text === currentText && r.approved_at && r.approved_by);
+}
+
+function renderClinic() {
+  const root = $('#tab-clinic'); root.replaceChildren();
+  if (cstate.scope == null) cstate.scope = 'r:' + (CV.communities.some(c => c.region === 'R01') ? 'R01' : CV.communities[0].region);
+  const P0 = PERIODS[cstate.period], ix = rows(P0.from, P0.to), M = measures(ix);
+
+  // controls
+  const scopeSel = el('select', { 'aria-label': 'Community or region' });
+  scopeSel.append(el('option', { value: 'all', text: 'All program communities' }));
+  const regions = [...new Map(CV.communities.map(c => [c.region, c.region_name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  regions.forEach(([rid, rname]) => {
+    const og = el('optgroup', { label: rname });
+    og.append(el('option', { value: 'r:' + rid, text: rname + ' (whole region)' }));
+    CV.communities.forEach((c, i) => { if (c.region === rid) og.append(el('option', { value: 'c:' + i, text: c.name })); });
+    scopeSel.append(og);
+  });
+  scopeSel.value = cstate.scope; scopeSel.onchange = () => { cstate.scope = scopeSel.value; renderClinic(); };
+  const perSel = el('select', { 'aria-label': 'Period' });
+  Object.entries(PERIODS).forEach(([k, p]) => perSel.append(el('option', { value: k, text: p.label })));
+  perSel.value = cstate.period; perSel.onchange = () => { cstate.period = perSel.value; renderClinic(); };
+  const seg = el('div', { class: 'seg' });
+  [['all', 'All presentations'], ['skin', 'Skin sores'], ['throat', 'Sore throat']].forEach(([k, lb]) => {
+    const b = el('button', { 'aria-pressed': String(cstate.dg === k), text: lb }); b.onclick = () => { cstate.dg = k; renderClinic(); }; seg.append(b);
+  });
+  const hide = el('input', { type: 'checkbox' }); hide.checked = cstate.hide; hide.onchange = () => { cstate.hide = hide.checked; renderClinic(); };
+  root.append(el('div', { class: 'row controls' }, scopeSel, perSel, seg, el('label', {}, hide, 'Hide counts under 5')));
+  root.append(el('p', { class: 'sub', text: `${scopeName()} · ${periodText(P0)}${P0.to === partialIdx ? ' (December 2025 is a partial month: data ends ' + fmtDate(CV.data_to) + ')' : ''}. Counts are visits; one person can visit more than once.` }));
+
+  // tiles
+  const tile = (v, label, sub) => el('div', { class: 'card' }, el('div', { class: 'v', text: v }), el('div', { text: label }), el('div', { class: 'sub', text: sub }));
+  root.append(el('div', { class: 'stat' },
+    tile(n(M.visits), 'Clinic visits', `by ${n(M.people)} people`),
+    tile(n(M.valid), 'Tests with a valid result', `${n(M.pos)} positive`),
+    tile(share(M.pos, M.valid), 'Positivity', `${n(M.pos)} of ${n(M.valid)} valid tests`),
+    tile(M.medDays == null ? '–' : num1(M.medDays) + (M.medDays === 1 ? ' day' : ' days'), 'Median time, visit to treatment',
+      `${share(M.sameDay, M.treated)} of treated positive visits treated the same day`)));
+
+  // care pathway (branching, not a funnel)
+  const bar = (v, of, color) => el('span', { style: `display:inline-block;height:10px;border-radius:2px;background:${color};width:${of ? (hidden(v) ? 4 : Math.max(2, Math.round(160 * v / of))) : 0}px;vertical-align:middle;margin-right:8px` });
+  const step = (depth, label, v, of, color, note) => el('div', { style: `display:flex;align-items:center;gap:6px;padding:4px 0 4px ${depth * 22}px;border-bottom:1px solid var(--grid)` },
+    el('span', { style: 'width:230px', text: (depth ? '└ ' : '') + label }), bar(v, M.visits, color),
+    el('b', { style: 'width:52px;text-align:right', text: n(v) }), el('span', { class: 'sub', style: 'margin-left:8px', text: note || '' }));
+  const path = el('div', { class: 'card' }, el('h2', { text: 'Care pathway' }),
+    el('p', { class: 'sub', text: 'Each branch splits the step above it. A negative result is a normal outcome, not a gap.' }),
+    step(0, 'Clinic visits', M.visits, 0, '#17324D'),
+    step(1, 'Tested', M.tested, 0, '#3978B8', share(M.tested, M.visits) + ' of visits'),
+    step(1, 'Not tested (not eligible)', M.visits - M.tested, 0, '#9aa7b4'),
+    step(2, 'Valid result', M.valid, 0, '#3978B8', share(M.valid, M.tested) + ' of tests'),
+    step(2, 'Instrument unresolved before lab fallback', M.noValid, 0, '#B76A12', M.noValid ? 'result needs review' : ''),
+    step(3, 'Positive', M.pos, 0, '#7956B8', share(M.pos, M.valid) + ' of valid results'),
+    step(3, 'Negative', M.neg, 0, '#9aa7b4'),
+    step(4, 'Treatment recorded', M.treated, 0, '#168678', `${n(M.sameDay)} on the day of the visit`),
+    step(4, 'No treatment recorded', M.pos - M.treated, 0, '#B76A12', M.pos - M.treated ? 'check the record' : ''),
+    el('h3', { style: 'margin-top:12px', text: 'Follow-up (separate pathway, from all visits)' }),
+    step(0, 'Referred for follow-up', M.referred, 0, '#3978B8'),
+    step(1, 'Follow-up completed', M.followed, 0, '#168678', share(M.followed, M.referred) + ' of referrals'),
+    step(1, 'Completion not recorded', M.referred - M.followed, 0, '#B76A12'));
+  const speed = el('div', { class: 'card' }, el('h2', { text: 'How fast' }),
+    el('table', {}, el('tr', {}, el('td', { text: 'Point-of-care result (median)' }), el('td', { class: 'n', text: M.hPoct == null ? '–' : num1(M.hPoct) + ' h' })),
+      el('tr', {}, el('td', { text: 'Lab culture result (median)' }), el('td', { class: 'n', text: M.hCult == null ? '–' : num1(M.hCult) + ' h' })),
+      el('tr', {}, el('td', { text: 'Visit to treatment, treated positives (median)' }), el('td', { class: 'n', text: M.medDays == null ? '–' : num1(M.medDays) + ' d' })),
+      el('tr', {}, el('td', { text: 'Treated the same day' }), el('td', { class: 'n', text: share(M.sameDay, M.treated) }))));
+  const comm = cstate.scope.startsWith('c:') ? CV.communities[+cstate.scope.slice(2)] : null;
+  if (comm) speed.append(el('p', { class: 'sub', style: 'margin-top:8px', text: comm.poct_start ? `Point-of-care testing started here on ${fmtDate(comm.poct_start)}.` : 'Point-of-care testing has not started here; results come from lab culture.' }));
+  root.append(el('div', { class: 'grid2', style: 'grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)' }, path, speed));
+
+  // trends: tests, positivity, time to treatment
+  const tFrom = cstate.period === 'all' ? 0 : Math.max(0, P0.to - 11), tTo = P0.to;
+  const idx = []; for (let m = tFrom; m <= tTo; m++) idx.push(m);
+  const per = idx.map(m => measures(rows(m, m)));
+  const labels = idx.map(m => fmtMonth(CV.months[m]) + (m === partialIdx ? '*' : ''));
+  const wet = idx.map(m => [11, 12, 1, 2, 3, 4].includes(+CV.months[m].slice(5, 7)));
+  const c1 = el('div'), c2 = el('div'), c3 = el('div');
+  chart(c1, { labels, title: 'Tests and positives', series: [
+    { name: 'Valid tests', type: 'bar', color: '#3978B8', values: per.map(x => x.valid), fmt: v => n(v) },
+    { name: 'Positive', type: 'line', color: '#7956B8', values: per.map(x => x.pos), fmt: v => n(v) }], yFmt: v => v, xEvery: Math.ceil(idx.length / 6) });
+  chart(c2, { labels, title: 'Positivity', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
+    { name: 'Positivity', type: 'line', color: '#7956B8', values: per.map(x => x.valid >= (cstate.hide ? 5 : 1) ? x.pos / x.valid : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
+  chart(c3, { labels, title: 'Same-day treatment', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
+    { name: 'Treated the same day (of treated positives)', type: 'line', color: '#168678', values: per.map(x => x.treated >= (cstate.hide ? 5 : 1) ? x.sameDay / x.treated : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
+  const wetNote = wet.some(Boolean) ? 'Wet season months: November to April.' : '';
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Over time' }),
+    el('p', { class: 'sub', text: `Monthly, ${fmtMonth(CV.months[tFrom])} to ${fmtMonth(CV.months[tTo])}. ${wetNote} ${partialIdx >= tFrom && partialIdx <= tTo ? '* partial month.' : ''} Gaps mean fewer than 5 tests that month.` }),
+    el('div', { class: 'charts3' }, el('div', {}, el('h3', { text: 'Valid tests and positives' }), c1), el('div', {}, el('h3', { text: 'Positivity' }), c2),
+      el('div', {}, el('h3', { text: 'Time to treatment: treated the same day' }), c3))));
+
+  // read-out, review and approval
+  const text = readout(M, P0);
+  const box = el('textarea', { rows: 5, style: 'width:100%;font:inherit;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink)' });
+  let initialDraft = text; box.value = text;
+  const aud = el('select', {}); ['Internal clinic team', 'ACCHO management', 'Regional public health team', 'Community summary'].forEach(a => aud.append(el('option', { text: a })));
+  const who = el('input', { type: 'text', placeholder: 'Approved by (role, e.g. Clinic manager)', style: 'min-width:260px' });
+  const status = el('span', { class: 'sub' });
+  const ai = el('button', { text: 'Draft with local AI' });
+  ai.onclick = async () => {
+    status.textContent = 'Asking the local model…';
+    try {
+      const r = await fetch('http://127.0.0.1:18088/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        temperature: 0, max_tokens: 300, messages: [
+          { role: 'system', content: 'You write short plain-English summaries for a remote Aboriginal community health service manager. Use only the numbers given; never calculate new numbers, never compare with other communities, count days from the clinic visit (say "on the day of the visit", never "of the test" or "of the result"), never give clinical advice. Strengths-based, neutral wording. Describe records ("no treatment recorded"), never say someone missed care. 3 to 5 sentences.' },
+          { role: 'user', content: `Audience: ${aud.value}. Write the summary from these figures: ${JSON.stringify({ approved_facts_for_draft: text })}` }] }) });
+      const j = await r.json(); initialDraft = j.choices[0].message.content.trim(); box.value = initialDraft; status.textContent = 'AI draft. Check every number against the figures above before approving.';
+    } catch (e) { status.textContent = 'Local AI is offline; the template draft is shown instead.'; }
+  };
+  const release = el('button', { text: 'Download community summaries' });
+  release.onclick = () => {
+    const summaries = JSON.parse(localStorage.getItem(KEY) || '[]')
+      .filter(r => r.audience === 'Community summary' && r.approved_at && r.approved_by && r.final_text.trim()
+        && r.scope === scopeName() && r.period === periodText(P0) && r.presentations === cstate.dg && r.masked === true)
+      .slice(-1)
+      .map(({scope,period,final_text,approved_at}) => ({scope,period,final_text,approved_at}));
+    if (!summaries.length) { status.textContent = 'Approve a Community summary for the current selection first.'; return; }
+    const url = URL.createObjectURL(new Blob([JSON.stringify({format:'fieldwork-community-v1',summaries})], {type:'application/json'}));
+    el('a',{href:url, download:'community-summaries.json'}).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const approve = el('button', { text: 'Approve' });
+  const KEY = 'strep_readout_approvals';
+  approve.onclick = () => {
+    if (!who.value.trim()) { status.textContent = 'Enter who is approving (a role, never a patient name).'; who.focus(); return; }
+    if (!box.value.trim()) { status.textContent = 'Enter a summary before approving.'; return; }
+    if (aud.value === 'Community summary' && !cstate.hide) { status.textContent = 'Hide small counts and review the text before approving a community summary.'; return; }
+    const rec = { masked: cstate.hide, scope: scopeName(), period: periodText(P0), presentations: cstate.dg, audience: aud.value, numbers: M, draft: initialDraft, final_text: box.value, approved_by: who.value.trim(), approved_at: new Date().toISOString() };
+    const all = JSON.parse(localStorage.getItem(KEY) || '[]'); all.push(rec); localStorage.setItem(KEY, JSON.stringify(all));
+    status.textContent = `Approved by ${rec.approved_by} for ${rec.audience}, ${new Date(rec.approved_at).toLocaleString('en-AU')}.`;
+  };
+  const printButton = el('button', { text: 'Print one-page summary' });
+  const exportButton = el('button', { text: 'Export CSV (aggregates)' });
+  exportButton.onclick = () => downloadMonthly(P0);
+  printButton.onclick = () => window.print();
+  window.onbeforeprint = () => {
+    if (root.classList.contains('hide')) return;
+    document.getElementById('clinic-print')?.remove();
+    let approval;
+    try {
+      approval = matchingApproval(JSON.parse(localStorage.getItem(KEY) || '[]'), P0, aud.value, box.value);
+    } catch { /* With unavailable browser storage, print as a draft. */ }
+    const signoff = approval
+      ? 'Approved by ' + approval.approved_by + ' · ' + new Date(approval.approved_at).toLocaleDateString('en-AU', {dateStyle:'medium'})
+      : 'Draft · awaiting approval';
+    const presentation = {all:'All presentations',skin:'Skin',throat:'Throat'}[cstate.dg];
+    const sheet = el('section', { id:'clinic-print' },
+      el('h1', {text:'Strep A clinic summary · ' + scopeName()}),
+      el('p', {text:periodText(P0) + ' · ' + presentation + (P0.to===partialIdx ? ' · Partial final month through ' + fmtDate(CV.data_to) : '')}),
+      root.querySelector('.stat').cloneNode(true), path.cloneNode(true),
+      el('h2', {text:'Read-out · ' + aud.value}), el('p', {text:box.value}),
+      el('strong', {text:signoff}),
+      el('footer', {text:'Synthetic data · Invented communities and locations · ' + (cstate.hide ? 'Counts of 1–4 shown as <5' : 'Small counts visible')}));
+    document.body.append(sheet);
+    document.body.classList.add('print-clinic');
+    // Fit longer edited text to the A4 content area without truncating it.
+    sheet.style.width = '182mm';
+    const available = 266 * 96 / 25.4;
+    if (sheet.offsetHeight > available) sheet.style.zoom = String(available / sheet.offsetHeight);
+  };
+  window.onafterprint = () => {
+    document.body.classList.remove('print-clinic');
+    document.getElementById('clinic-print')?.remove();
+  };
+  const outputs = el('div', {class:'row', style:'margin:8px 0 14px'}, printButton, exportButton,
+    el('span', {class:'sub', text:'Selected period only · ' + (cstate.hide ? 'Counts of 1–4 shown as <5' : 'Small counts visible')}));
+  root.querySelector('.stat').before(outputs);
+  const clearApproval = () => { status.textContent = 'Draft changed. Review and approve again before sharing.'; };
+  box.oninput = clearApproval;
+  aud.onchange = clearApproval;
+  const dl = el('button', { text: 'Download internal audit log' });
+  dl.onclick = () => { const a = el('a', { href: URL.createObjectURL(new Blob([localStorage.getItem(KEY) || '[]'], { type: 'application/json' })), download: 'approved-readouts.json' }); a.click(); };
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Monthly read-out: review and approve' }),
+    el('p', { class: 'sub', text: 'Drafted from the numbers on this page. A person checks, edits and approves it before it is shared. Review small counts and wording before release. Community downloads include only the latest approved text for this selection. Keep the audit log internal.' }),
+    box, el('div', { class: 'row', style: 'margin-top:8px' }, el('label', { class: 'sub' }, 'Audience ', aud), who, ai, approve, dl, release), el('div', { style: 'margin-top:6px' }, status),
+    el('p', { class: 'sub', style: 'margin-top:8px', text: 'Prototype: approvals are kept in this browser only. Synthetic data; communities and locations are invented.' })));
+}
+function readout(M, P0) {
+  const where = scopeName(), dgTxt = cstate.dg === 'skin' ? ' with skin sores' : cstate.dg === 'throat' ? ' with sore throats' : '';
+  const s = [`From ${periodText(P0)}, ${where} recorded ${n(M.visits)} clinic visits${dgTxt} by ${n(M.people)} people.`];
+  s.push(`${n(M.valid)} tests gave a valid result and ${n(M.pos)} were positive (${share(M.pos, M.valid)}).`);
+  if (M.pos) s.push(`Treatment is recorded for ${n(M.treated)} positive visits, ${n(M.sameDay)} of them on the day of the visit.`);
+  const gaps = [];
+  if (M.pos - M.treated > 0) gaps.push(`${n(M.pos - M.treated)} positive visits have no treatment recorded`);
+  if (M.referred - M.followed > 0) gaps.push(`${n(M.referred - M.followed)} referrals have no completed follow-up recorded`);
+  if (M.noValid) gaps.push(`${n(M.noValid)} instrument results were unresolved before laboratory fallback`);
+  if (gaps.length) s.push(gaps.join(', ').replace(/, ([^,]*)$/, ' and $1') + '; these records are worth checking.');
+  return s.join(' ');
+}
+
+/* ---------- Impact: did rapid testing help? (rollout communities vs communities still waiting) ---------- */
+const istate = { cohort: null };
+function renderImpact() {
+  const root = $('#tab-impact'); root.replaceChildren();
+  const mi = s => CV.months.indexOf(s.slice(0, 7));
+  const starts = [...new Set(CV.communities.filter(c => c.poct_start).map(c => c.poct_start.slice(0, 7)))].sort();
+  // cohorts that still have a full 3 months after rollout and some communities waiting beyond that
+  const usable = starts.filter(s => { const k = mi(s); return k >= 3 && k + 3 < CV.months.length && CV.communities.some(c => c.poct_start && mi(c.poct_start) > k + 3); });
+  if (istate.cohort == null) istate.cohort = usable.includes('2023-09') ? '2023-09' : usable[0];
+  const k = mi(istate.cohort), before = [k - 3, k - 1], after = [k + 1, k + 3];
+  const rolled = new Set(), waiting = new Set();
+  CV.communities.forEach((c, i) => { if (!c.poct_start) return; const s = mi(c.poct_start); if (s === k) rolled.add(i); else if (s > after[1]) waiting.add(i); });
+  const stat = (set, [a, b]) => {
+    let pos = 0, same = 0, treated = 0; const days = [];
+    for (let i = 0; i < V.c.length; i++) {
+      if (!set.has(V.c[i]) || V.m[i] < a || V.m[i] > b || V.r[i] !== 3) continue;
+      pos++; if (V.tr[i] === 1) { treated++; if (V.dt[i] >= 0) days.push(V.dt[i]); if (V.dt[i] === 0) same++; }
+    }
+    return { pos, same, treated, untreated: pos - treated, rate: pos ? same / pos : null, med: median(days) };
+  };
+  const R0 = stat(rolled, before), R1 = stat(rolled, after), W0 = stat(waiting, before), W1 = stat(waiting, after);
+  const pp = (x, y) => x.rate == null || y.rate == null ? null : (y.rate - x.rate) * 100;
+  const dR = pp(R0, R1), dW = pp(W0, W1), did = dR == null || dW == null ? null : dR - dW;
+  const f1 = v => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(1) + ' pp';
+  const pc = x => x.rate == null ? '–' : `${x.same}/${x.pos} · ${(x.rate * 100).toFixed(1)}%`;
+  const span = ([a, b]) => `${fmtMonth(CV.months[a])} to ${fmtMonth(CV.months[b])}`;
+
+  const sel = el('select', { 'aria-label': 'Rollout month' });
+  usable.forEach(s => sel.append(el('option', { value: s, text: 'Communities starting point-of-care in ' + mName(mi(s)) })));
+  sel.value = istate.cohort; sel.onchange = () => { istate.cohort = sel.value; renderImpact(); };
+  root.append(el('div', { class: 'row controls' }, sel));
+
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Did rapid testing help?' }),
+    el('p', { text: `Same-day treatment recorded, among all positive visits: ${rolled.size} communities that started point-of-care testing in ${mName(k)}, compared with ${waiting.size} communities that had not started it yet over the same months. Before: ${span(before)}. After: ${span(after)}. The rollout month itself is left out.` }),
+    el('div', { class: 'stat', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' },
+      el('div', { class: 'card' }, el('div', { class: 'v', text: f1(dR) }), el('div', { text: 'Change where rapid testing started' }), el('div', { class: 'sub', text: `${pc(R0)} → ${pc(R1)}` })),
+      el('div', { class: 'card' }, el('div', { class: 'v', text: f1(dW) }), el('div', { text: 'Change in communities still waiting' }), el('div', { class: 'sub', text: `${pc(W0)} → ${pc(W1)}` })),
+      el('div', { class: 'card' }, el('div', { class: 'v', text: f1(did) }), el('div', { text: 'Difference in the changes' }), el('div', { class: 'sub', text: 'rollout change minus waiting change' })))));
+
+  const c = el('div');
+  chart(c, { labels: ['Before (' + span(before) + ')', 'After (' + span(after) + ')'], yMax: 1, yFmt: v => Math.round(v * 100) + '%', xEvery: 1, table: false, series: [
+    { name: 'Started rapid testing', type: 'line', color: '#087E78', values: [R0.rate, R1.rate], fmt: v => (v * 100).toFixed(1) + '%' },
+    { name: 'Still waiting', type: 'line', color: '#9aa7b4', values: [W0.rate, W1.rate], fmt: v => (v * 100).toFixed(1) + '%' }] });
+  const tb = el('table');
+  tb.append(el('tr', {}, el('th', { text: 'Group and period' }), el('th', { class: 'n', text: 'Positive visits' }), el('th', { class: 'n', text: 'Treated same day' }), el('th', { class: 'n', text: 'Share' }), el('th', { class: 'n', text: 'No treatment recorded' }), el('th', { class: 'n', text: 'Median days, visit to treatment' })));
+  [['Started rapid testing, before', R0], ['Started rapid testing, after', R1], ['Still waiting, before', W0], ['Still waiting, after', W1]].forEach(([lb, x]) =>
+    tb.append(el('tr', {}, el('td', { text: lb }), el('td', { class: 'n', text: x.pos }), el('td', { class: 'n', text: x.same }), el('td', { class: 'n', text: x.rate == null ? '–' : (x.rate * 100).toFixed(1) + '%' }), el('td', { class: 'n', text: x.untreated }), el('td', { class: 'n', text: num1(x.med) }))));
+  root.append(el('div', { class: 'grid2', style: 'grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)' },
+    el('div', { class: 'card' }, el('h3', { text: 'Same-day treatment, before and after' }), c),
+    el('div', { class: 'card' }, el('h3', { text: 'The numbers behind it' }), el('div', { class: 'scroll' }, tb),
+      el('p', { class: 'note', text: did == null ? 'Not enough data for this cohort.' : `Same-day treatment ${dR >= 0 ? 'rose' : 'fell'} by ${Math.abs(dR).toFixed(1)} points where rapid testing started, and ${dW >= 0 ? 'rose' : 'fell'} by ${Math.abs(dW).toFixed(1)} points where it had not started yet.` }))));
+
+  root.append(el('div', { class: 'card' }, el('h3', { text: 'How to read this' }), el('ul', {},
+    el('li', { text: 'This is an exploratory comparison on synthetic data. It shows an association, not proof that rapid testing caused the change.' }),
+    el('li', { text: `Small groups: ${R0.pos + R1.pos} positive visits in the rollout communities across both periods. One cohort and one season; other cohorts can be checked with the picker above.` }),
+    el('li', { text: 'Denominator: all positive visits, so a positive with no treatment recorded counts as not treated the same day. (The Clinic view tile uses treated positives only.)' }),
+    el('li', { text: 'Communities that never started point-of-care testing are left out of the comparison group, because they may differ in other ways.' }),
+    el('li', { text: 'Never used to score or rank communities; groups are compared over the same calendar months.' }))));
+  renderImpactExtras(root);
+}
+
+/* ---------- Impact extras: every rollout month, and why ARF cannot be assessed ---------- */
+function cohortResult(s) {
+  const mi = x => CV.months.indexOf(x.slice(0, 7)), k = mi(s);
+  if (k < 3 || k + 3 >= CV.months.length) return null;
+  const before = [k - 3, k - 1], after = [k + 1, k + 3], R = new Set(), W = new Set();
+  CV.communities.forEach((c, i) => { if (!c.poct_start) return; const m = mi(c.poct_start); if (m === k) R.add(i); else if (m > after[1]) W.add(i); });
+  if (!R.size || !W.size) return null;
+  const st = (S, [a, b]) => { let p = 0, sd = 0; for (let i = 0; i < V.c.length; i++) { if (!S.has(V.c[i]) || V.m[i] < a || V.m[i] > b || V.r[i] !== 3) continue; p++; if (V.tr[i] === 1 && V.dt[i] === 0) sd++; } return { p, sd, r: p ? sd / p : null }; };
+  const r0 = st(R, before), r1 = st(R, after), w0 = st(W, before), w1 = st(W, after);
+  if (r0.r == null || r1.r == null || w0.r == null || w1.r == null) return null;
+  const dR = (r1.r - r0.r) * 100, dW = (w1.r - w0.r) * 100;
+  return { s, rolled: R.size, waiting: W.size, posRolled: r0.p + r1.p, dR, dW, did: dR - dW };
+}
+function renderImpactExtras(root) {
+  const starts = [...new Set(CV.communities.filter(c => c.poct_start).map(c => c.poct_start.slice(0, 7)))].sort();
+  const res = starts.map(cohortResult).filter(Boolean), up = res.filter(r => r.did > 0).length;
+  const f1 = v => (v > 0 ? '+' : '') + v.toFixed(1) + ' pp';
+  const tb = el('table');
+  tb.append(el('tr', {}, el('th', { text: 'Rollout month' }), el('th', { class: 'n', text: 'Communities starting' }), el('th', { class: 'n', text: 'Still waiting' }),
+    el('th', { class: 'n', text: 'Positive visits (starting group)' }), el('th', { class: 'n', text: 'Change, starting' }), el('th', { class: 'n', text: 'Change, waiting' }), el('th', { class: 'n', text: 'Difference' })));
+  res.forEach(r => {
+    const tr = el('tr', { style: `cursor:pointer;${r.s === istate.cohort ? 'font-weight:650;background:var(--wash)' : ''}`, title: 'Show this rollout month above' },
+      el('td', { text: mName(CV.months.indexOf(r.s)) + (r.posRolled < 20 ? ' (very small)' : '') }), el('td', { class: 'n', text: r.rolled }), el('td', { class: 'n', text: r.waiting }),
+      el('td', { class: 'n', text: r.posRolled }), el('td', { class: 'n', text: f1(r.dR) }), el('td', { class: 'n', text: f1(r.dW) }), el('td', { class: 'n', text: f1(r.did) }));
+    tr.onclick = () => { istate.cohort = r.s; renderImpact(); };
+    tb.append(tr);
+  });
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Is this one cherry-picked month? Every rollout month, checked' }),
+    el('p', { text: `In ${up} of ${res.length} rollout months, same-day treatment rose more where rapid testing started than where it had not started yet. September 2023 is shown by default because it is the largest group (${(res.find(r => r.s === '2023-09') || {}).rolled || '–'} communities).` }),
+    el('div', { class: 'scroll' }, tb),
+    el('p', { class: 'note', text: 'Most rollout months involve only one or two communities and small numbers, and they share comparison communities, so these are not independent experiments. Consistent direction is a reason to investigate further, not proof. Click a row to see it in detail.' })));
+
+  const A = DATA.context && DATA.context.arf;
+  if (A) {
+    const reg = A.regression || [], sig = x => reg.filter(r => r.exposure === x && r.p < 0.05).length, rc = A.reporting_change;
+    root.append(el('div', { class: 'card' }, el('h2', { text: 'Through to rheumatic fever?' }),
+      el('p', { text: `The challenge asks whether faster treatment flows through to fewer ARF cases. The data cannot show that yet, and we do not claim it.` }),
+      el('ul', {},
+        el('li', { text: `Only ${A.linked_to_gas_visit} of ${A.arf_episodes.toLocaleString()} ARF episodes on the register (${(100 * A.linked_to_gas_visit / A.arf_episodes).toFixed(1)}%) link back to a Strep A visit, so infections and later ARF cannot be followed person by person.` }),
+        el('li', { text: `By region and month, ARF counts track the number of tests (${sig('tests')} of 3 time lags significant) about as well as the number of positives (${sig('positives')} of 3), and not positivity (${sig('positivity')} of 3). That points to shared drivers such as more contact with the clinic, not a measurable infection-to-ARF effect.` }),
+        rc ? el('li', { text: `Recording changes move ARF counts on their own: when notification started in ${rc.regions.length} regions in ${rc.year}, recorded ARF there rose ${rc.affected_ratio}x within three years, against ${rc.other_ratio}x elsewhere.` }) : null),
+      el('p', { class: 'note', text: 'Recommendation for the trial: link Strep A visits to the ARF register by person (with consent), and follow up long enough for ARF to appear. Until then, treatment timeliness is the outcome we can measure.' })));
+  }
+}
+
+/* ---------- Situation ---------- */
+
 /* ---------- the two-channel plane ----------
    x = tests done / tests expected, y = share positive / share expected, both on a log scale.
    Positives found = tests x share positive, so each diagonal is one number of positives: a count alarm sees only
@@ -595,6 +995,10 @@ const ACT = [['Routine testing'], ['Log the testing activity'], ['Check device, 
 
 /* ---------- This week ---------- */
 const units = () => DATA[state.level];
+function evidence(u, n) {
+  return el('span', { class: 'sub', style: 'margin-left:6px', text: 'Evidence: ' + (n >= u.tests_needed ? 'enough' : 'limited'),
+    title: 'Recent valid tests compared with the estimated sample size needed to detect a doubling in positivity odds. This is not a probability of an outbreak.' });
+}
 const statusOf = u => u.weekly.status[state.week];
 const COMM = Object.fromEntries(DATA.communities.map(c => [c.id, c])), REG = Object.fromEntries(DATA.regions.map(r => [r.id, r]));
 function wording(u, w = u.weekly, t = state.week, h = u.h) {
@@ -606,7 +1010,7 @@ function wording(u, w = u.weekly, t = state.week, h = u.h) {
   const conf = pr >= 0.9 ? 'very likely' : pr >= 0.75 ? 'likely' : pr >= 0.25 ? 'uncertain' : 'unlikely';
   const power = u.power, lowPower = power < 0.5;
   const nearby = u.members ? 'Whether neighbouring regions show the same pattern.' : 'Whether nearby communities show the same pattern (switch to Regions).';
-  const A = { what: '', genuine: '', need: [], act: [] };
+  const A = { evidence: evidence(u, n8), what: '', genuine: '', need: [], act: [] };
   if (st === 0) {
     A.what = `Testing and positivity are both within the expected range (${tests}; ${posTxt}).`;
     A.genuine = 'No evidence of an increase.' + (lowPower ? ' Detection power here is limited, so a quiet status is weak reassurance.' : '');
@@ -630,7 +1034,7 @@ function wording(u, w = u.weekly, t = state.week, h = u.h) {
     A.act.push('Increase surveillance: test more presentations with skin sores or sore throat.', 'Review again next week.');
   } else {
     A.what = `Positivity is well above expected after allowing for who was tested (${posTxt}; ${tests}). The evidence has passed the signal level.`;
-    A.genuine = `Likely. More of the people tested are positive, which more testing alone does not cause.${up ? ' Testing is also up, so the rise in detected cases overstates the rise in infection.' : ''}${down ? ' Testing is below expected, so detected cases understate it.' : ''}`;
+    A.genuine = 'Positivity exceeded the expected range. Check testing patterns and regional evidence before interpreting this signal.';
     A.need.push('Whether presentations cluster by household, school or age group (not in this data).', nearby);
     A.act.push('Refer for investigation by the public health unit together with the community-controlled health service.', 'Consider prioritising community outreach, led with the community.', 'Review testing supplies and staffing for the coming weeks.');
   }
@@ -648,7 +1052,7 @@ function select(id) {
 }
 function renderSituation() {
   const us = units(), t = state.week, comm = state.level === 'communities';
-  if (!us.some(u => u.id === state.unit)) state.unit = null;
+  if (!us.some(u => u.id === state.unit && (state.view !== 'list' || state.filter == null || statusOf(u) === state.filter))) state.unit = null;
   if (!comm || !REG[state.zoom]) state.zoom = null;
   const u = us.find(x => x.id === state.unit) || null;
   if (!u) state.evidence = false;
@@ -814,7 +1218,7 @@ function renderList() {
   groups.forEach(gname => {
     const g = el('div', { class: 'grp' }); if (gname) g.append(el('h3', { text: gname }));
     shown.filter(u => !gname || u.region_name === gname).sort(byName).forEach(u => {
-      const b = el('button', { type: 'button', class: 'unit', 'data-id': u.id, 'aria-current': String(state.unit === u.id) }, el('span', { text: u.name }), chip(statusOf(u), false));
+      const b = el('button', { type: 'button', class: 'unit', 'data-id': u.id, 'aria-current': String(state.unit === u.id) }, el('span', { text: u.name }), chip(statusOf(u), false), evidence(u, u.weekly.n8[state.week]));
       b.title = STATUS[statusOf(u)].label;
       b.onclick = ev => { select(u.id); if (!ev.detail) refocus(`#list [data-id="${u.id}"]`); };
       g.append(b);
@@ -884,9 +1288,9 @@ function evidenceCharts(host, w, h, labels, marker, band) {
 // The rest of the six questions and all the supporting charts, behind "Show evidence".
 function answers(A, st, where) {
   return el('div', { class: 'answers' },
-    el('div', { class: 'q' }, el('div', { class: 'k', text: 'What is happening' }), el('div', {}, chip(st)), el('p', { text: A.what, style: 'margin-top:6px' })),
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'What is happening' }), el('div', {}, chip(st), A.evidence), el('p', { text: A.what, style: 'margin-top:6px' })),
     where || null,
-    el('div', { class: 'q' }, el('div', { class: 'k', text: 'Is it likely a genuine increase in infection?' }), el('p', { text: A.genuine })),
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'How should we interpret the signal?' }), el('p', { text: A.genuine })),
     el('div', { class: 'q' }, el('div', { class: 'k', text: 'How confident are we?' }), el('p', { text: A.conf }), el('p', { class: 'sub', text: A.power })),
     el('div', { class: 'q' }, el('div', { class: 'k', text: 'What additional information is needed?' }), ulist(A.need)),
     el('div', { class: 'q' + (where ? '' : ' wide') }, el('div', { class: 'k', text: 'What action should be considered? (for human review)' }), ulist(A.act)));
@@ -1079,18 +1483,19 @@ function renderExplorer(root, D) {
 /* ---------- Evidence and methods: how well it works ---------- */
 function renderEvaluation(root) {
   const E = DATA.evaluation, F = DATA.forecast;
+  const surge = E[state.evalLevel].rows.find(r => r.scenario === 'testing_surge');
   const row = k => E.community.rows.find(r => r.scenario === k), rrow = k => E.region.rows.find(r => r.scenario === k);
   const tile = (v, label, sub) => el('div', { class: 'card' }, el('div', { class: 'v', text: v }), el('div', { text: label }), el('div', { class: 'sub', text: sub }));
-  root.append(el('div', { class: 'row', style: 'margin-bottom:10px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('span', { class: 'sub', style: 'flex:1;min-width:260px', text: `Sensitivity and lead time come from ${E.community.reps.toLocaleString()} simulated years per community, because the provided data has no outbreaks to find. False signals are also checked on the real 2025 data below.` })));
+  root.append(el('div', { class: 'row', style: 'margin-bottom:10px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('span', { class: 'sub', style: 'flex:1;min-width:260px', text: `Sensitivity and lead time come from ${E.community.reps.toLocaleString()} simulated years per community, because the provided data has no outbreaks to find. False signals are also checked on the supplied synthetic 2025 data below.` })));
   root.append(el('div', { class: 'stat' },
-    tile(`${pct(row('testing_surge').count_threshold.signal)} → ${pct(row('testing_surge').two_channel.signal)}`, 'False outbreak alarms when only testing doubles', 'Count rule vs two-channel, community level'),
+    tile(`${pct(surge.count_cusum.signal)} → ${(100 * surge.two_channel.signal).toFixed(1)}%`, 'Simulated false outbreak alarms during a testing surge', 'Count CUSUM vs two-channel · ' + (state.evalLevel === 'region' ? 'whole region' : 'single community')),
     tile(pct(rrow('testing_surge').labels['More testing, positivity stable']), 'Testing surges correctly labelled as more testing', 'Region level'),
-    tile(`${pct(rrow('outbreak_more').two_channel.signal)} in ${rrow('outbreak_more').two_channel.median_delay_weeks} wk`, 'Region-wide doubling flagged as potential outbreak', 'Within 12 weeks; median weeks to signal'),
+    tile(`${pct(rrow('outbreak_more').two_channel.signal)} in ${rrow('outbreak_more').two_channel.median_delay_weeks} wk`, 'Region-wide doubling flagged for review', 'Within 12 weeks; median weeks to signal'),
     tile(pct(row('outbreak_flat').two_channel.signal), 'Same doubling flagged in a single community', 'Current testing rate is too low. See the table below.')));
   const lvl = el('div', { class: 'seg' });
   [['community', 'Single community'], ['region', 'Whole region']].forEach(([k, lb]) => { const b = el('button', { type: 'button', 'aria-pressed': String(state.evalLevel === k), text: lb }); b.onclick = () => { state.evalLevel = k; renderMethods(); }; lvl.append(b); });
   const tb = el('table');
-  tb.append(el('tr', {}, el('th', { text: 'Scenario (12 weeks)' }), el('th', { class: 'n', text: 'Count rule alarms' }), el('th', { class: 'n', text: 'Count CUSUM alarms' }), el('th', { class: 'n', text: 'Two-channel: potential outbreak' }), el('th', { class: 'n', text: 'Median weeks to signal' }), el('th', { class: 'n', text: 'Two-channel: watch level reached' }), el('th', { class: 'n', text: 'Labelled more testing' }), el('th', { class: 'n', text: 'Labelled insufficient coverage' })));
+  tb.append(el('tr', {}, el('th', { text: 'Scenario (12 weeks)' }), el('th', { class: 'n', text: 'Count rule alarms' }), el('th', { class: 'n', text: 'Count CUSUM alarms' }), el('th', { class: 'n', text: 'Two-channel review signal' }), el('th', { class: 'n', text: 'Median weeks to signal' }), el('th', { class: 'n', text: 'Two-channel: watch level reached' }), el('th', { class: 'n', text: 'Labelled more testing' }), el('th', { class: 'n', text: 'Labelled insufficient coverage' })));
   E[state.evalLevel].rows.forEach(r => tb.append(el('tr', {}, el('td', {}, el('div', { text: r.label }), el('div', { class: 'sub', text: r.note })),
     el('td', { class: 'n', text: pct(r.count_threshold.signal) }), el('td', { class: 'n', text: pct(r.count_cusum.signal) }), el('td', { class: 'n', text: pct(r.two_channel.signal) }),
     el('td', { class: 'n', text: r.two_channel.signal >= 0.1 ? (r.two_channel.median_delay_weeks ?? '–') : '–' }), el('td', { class: 'n', text: pct(r.labels['Increasing observed burden']) }),
@@ -1125,7 +1530,7 @@ function renderEvaluation(root) {
     el('details', {}, el('summary', { text: 'Full table' }), el('div', { class: 'scroll' }, pg))));
   const R = E.real, rt = el('table');
   rt.append(el('tr', {}, el('th', { text: `Real data, ${R.weeks} monitored weeks, ${DATA.meta.communities} communities` }), el('th', { class: 'n', text: 'Communities that signalled' }), el('th', { class: 'n', text: 'Expected by chance' })));
-  [['Potential outbreak', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]].forEach(([a, b, c]) => rt.append(el('tr', {}, el('td', { text: a }), el('td', { class: 'n', text: b }), el('td', { class: 'n', text: c }))));
+  [['Unusual positivity, review', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]].forEach(([a, b, c]) => rt.append(el('tr', {}, el('td', { text: a }), el('td', { class: 'n', text: b }), el('td', { class: 'n', text: c }))));
   root.append(el('div', { class: 'card' }, el('h2', { text: 'False signals on the real data' }),
     el('p', { class: 'sub', text: `Positivity in the provided data is statistically constant (chi-square per degree of freedom ${DATA.baseline.homogeneity['community-month'].chi2_per_df} over community-months), so every signal in it is a false signal. The baseline was learned on ${fmtDate(DATA.meta.train[0])} to ${fmtDate(DATA.meta.train[1])} and never saw the monitored weeks.` }), rt));
   const ft = el('table');
@@ -1196,15 +1601,16 @@ function renderMethods() {
 }
 
 /* ---------- wiring ---------- */
-const TABS = [['situation', '← Map', renderSituation], ['proof', 'Does it work?', renderProof], ['methods', 'Evidence and methods', renderMethods]];
+const TABS = [['situation', '← Map', renderSituation], ['clinic', 'Clinic view', renderClinic], ['impact', 'Did rapid testing help?', renderImpact], ['proof', 'Does it work?', renderProof], ['methods', 'Evidence and methods', renderMethods]];
 function showTab(id) {
   state.tab = id; document.body.dataset.tab = id;
   TABS.forEach(([k, , fn]) => { $('#tab-' + k).classList.toggle('hide', k !== id); if (k === id) fn(); });
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === id)));
+  syncHash();   // Clinic view and the rollout comparison do not write the link themselves
 }
 /* Deep links. The first part is the view, the rest are options in any order, separated by colons:
    #situation[:regions][:unit=C013][:zoom=R04][:week=30][:filter=3][:list][:evidence][:counts][:national]
-   #proof[:community][:explore][:scenario=outbreak_more]      #methods[:evaluation|burden|quality][:evalregion]
+   #proof[:community][:explore][:scenario=outbreak_more]      #methods[:evaluation|burden|quality][:evalcommunity]      #clinic      #impact
    theme=light or theme=dark works on any of them. focus=ID (a marker id) gives that marker keyboard focus, which shows its tooltip. Earlier links still open: #scenario:KEY, #evaluation, #burden, #quality. */
 function applyHash(reset) {
   if (reset) Object.assign(state, DEFAULTS);
@@ -1234,7 +1640,7 @@ function applyHash(reset) {
       else if (DATA.demo.scenarios.some(s => s.key === (v || k))) state.scenario = v || k;
     } else if (tab === 'methods') {
       if (METHODS.some(m => m[0] === k)) state.method = k;
-      else if (k === 'evalregion') state.evalLevel = 'region';
+      else if (k === 'evalregion' || k === 'evalcommunity') state.evalLevel = k.slice(4);
     }
   }
   if (national) state.zoom = null;
@@ -1245,7 +1651,7 @@ function syncHash() {
   if (t === 'situation') parts.push(s.level === 'regions' && 'regions', s.unit && 'unit=' + s.unit, !s.unit && s.zoom && 'zoom=' + s.zoom, s.unit && COMM[s.unit] && !s.zoom && 'national',
     s.week !== DATA.meta.weeks.length - 1 && 'week=' + s.week, s.filter != null && 'filter=' + s.filter, s.view === 'list' && 'list', s.evidence && 'evidence', !s.suppress && 'counts');
   else if (t === 'proof') parts.push(s.demoLevel === 'community' && DATA.demo_region && 'community', s.explore && 'explore', s.explore && 'scenario=' + s.scenario);
-  else parts.push(s.method, s.method === 'evaluation' && s.evalLevel === 'region' && 'evalregion');
+  else if (t === 'methods') parts.push(s.method, s.method === 'evaluation' && s.evalLevel === 'community' && 'evalcommunity');
   if (s.theme) parts.push('theme=' + s.theme);
   const h = '#' + parts.filter(Boolean).join(':');
   if (h !== location.hash) { try { history.replaceState(null, '', h); } catch (e) { /* some browsers refuse on file: pages; the page still works */ } }
@@ -1258,7 +1664,7 @@ $('#theme').onclick = () => { state.theme = document.documentElement.dataset.the
 if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => { if (!state.theme) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; setTheme(); } });
 TABS.forEach(([k, label]) => { const b = el('button', { type: 'button', role: 'tab', 'data-k': k, text: label }); b.onclick = () => showTab(k); $('#tabs').append(b); });
 $('#more').onclick = () => showTab('proof');
-$('#gen').textContent = 'Data to ' + fmtDate(DATA.meta.data.to);
+$('#gen').textContent = 'Clinic data to ' + fmtDate(CV.data_to) + ' · Weekly analysis to ' + fmtDate(DATA.meta.data.to);
 const wk = $('#week'); wk.max = DATA.meta.weeks.length - 1;
 let weekT = null;
 const stopWeeks = () => { clearInterval(weekT); weekT = null; $('#playw').textContent = '▶ Play'; };

@@ -40,7 +40,7 @@ STATUS = {
     TESTING: "More testing, positivity stable",
     INSUFFICIENT: "Insufficient surveillance coverage",
     INCREASING: "Increasing observed burden",
-    OUTBREAK: "Potential outbreak",
+    OUTBREAK: "Unusual positivity, review",
 }
 
 

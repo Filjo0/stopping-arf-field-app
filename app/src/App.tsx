@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from 'react';
+import { Activity, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Database, HeartPulse, Info, Layers3, LoaderCircle, MapPin, Search, ShieldCheck, SlidersHorizontal, TestTubeDiagonal, UsersRound, X } from 'lucide-react';
+import AustraliaMap,{ type MapGeometry } from './Map';
+import Trend from './Trend';
+import Planning from './Planning';
+import {api,displayCount,date} from './api';
+import type {Bootstrap,Summary,Stats} from './types';
+
+function Loading(){return <div className="loading-state"><LoaderCircle size={22} className="spin"/><span>Connecting the records…</span></div>}
+function Empty({title,children}:{title:string;children:React.ReactNode}){return <div className="empty-state"><Database size={26}/><h3>{title}</h3><p>{children}</p></div>}
+
+function Pathway({s}:{s:Stats}) {
+  return <section className="pathway-section"><div className="section-heading"><div><span className="eyebrow">THE RECORDED PATHWAY</span><h3>From visit to result</h3></div><span className="subtle-label">Visit-level counts</span></div>
+    <div className="pathway">{[{name:'Visits',n:s.visits},{name:'Eligible',n:s.eligible},{name:'Tested',n:s.tests},{name:'Valid result',n:s.valid}].map((p,i)=><div key={p.name} className="pathway-step"><span>{p.name}</span><strong>{displayCount(p.n)}</strong><div className="pathway-track"><i style={{width:p.n<0||s.visits<0?0:`${Math.max(3,100*p.n/Math.max(s.visits,1))}%`}}/></div>{i<3&&<ChevronRight size={13}/>}</div>)}</div>
+    <div className="followup-line"><span><CheckCheck size={15}/>Follow-up</span><strong>{displayCount(s.completed)} <small>completed of</small> {displayCount(s.referred)} <small>referred</small></strong></div>
+    {s.followupUnknown>0&&<p className="chart-note">{displayCount(s.followupUnknown)} referred records have unknown completion.</p>}
+  </section>
+}
+
+function AreaStats({s}:{s:Stats}) { return <section className="area-stats"><div className="section-heading"><div><span className="eyebrow">SELECTED AREA & PERIOD</span><h3>Care and testing summary</h3></div></div><div className="aggregate-grid">{[["Positive tests: treatment recorded",displayCount(s.treatedPositive)],["Positive tests: no treatment recorded",displayCount(s.untreatedPositive)],["Positive tests: treatment unknown",displayCount(s.treatmentUnknown)],["Unresolved results",displayCount(s.unresolved)],["Median PoCT turnaround",s.poctHours===null?"Unavailable":s.poctHours+" h"],["Median lab turnaround",s.labHours===null?"Unavailable":s.labHours+" h"]].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><p className="chart-note">Counts describe testing episodes, not unique people. Treatment recording does not establish clinical need. Medians require five observations.</p></section> }
+function Workspace(){
+  const [boot,setBoot]=useState<Bootstrap|null>(null);const [geometry,setGeometry]=useState<MapGeometry|null>(null);
+  const [summary,setSummary]=useState<Summary|null>(null);const [state,setState]=useState('');const [community,setCommunity]=useState('');const [period,setPeriod]=useState('last12');
+  const [error,setError]=useState('');const [loading,setLoading]=useState(true);const [search,setSearch]=useState('');const [info,setInfo]=useState(false);
+  const panel=useRef<HTMLElement>(null);
+  useEffect(()=>{Promise.all([api<Bootstrap>('bootstrap'),api<MapGeometry>('geometry')]).then(([b,g])=>{setBoot(b);setGeometry(g)}).catch(e=>{setError(e.message);setLoading(false)})},[]);
+  useEffect(()=>{const c=new AbortController();setLoading(true);setError('');const p=new URLSearchParams({state,community,period});api<Summary>(`summary?${p}`,c.signal).then(s=>{setSummary(s);setLoading(false)}).catch(e=>{if(e.name!=='AbortError'){setError(e.message);setLoading(false)}});return()=>c.abort()},[state,community,period]);
+  useEffect(()=>{panel.current?.scrollTo({top:0,behavior:'smooth'})},[state,community]);
+  function chooseState(id:string){setState(id);setCommunity('');setSearch('')}
+  function chooseCommunity(id:string){const c=boot?.communities.find(x=>x.community_id===id);if(!c)return;setState(c.state);setCommunity(id);setSearch('')}
+  const searched=boot?.communities.filter(c=>c.community_name.toLowerCase().includes(search.toLowerCase())||c.community_id.toLowerCase().includes(search.toLowerCase())).slice(0,7)||[];
+  const communityData=boot?.communities.find(c=>c.community_id===community);
+  const isCovered=!state||boot?.states.find(s=>s.id===state)?.hasData;
+  return <div className="app-shell">
+    <header className="app-header"><button className="brand" onClick={()=>chooseState('')} aria-label="Fieldwork home"><span className="brand-mark"><HeartPulse size={24} strokeWidth={1.8}/></span><span>fieldwork<small>STREP A OBSERVATORY</small></span></button><div className="header-search"><Search size={16}/><input aria-label="Find a community" placeholder="Find a community…" value={search} onChange={e=>setSearch(e.target.value)}/><kbd>⌕</kbd>{search&&<div className="search-results">{searched.length?searched.map(c=><button key={c.community_id} onClick={()=>chooseCommunity(c.community_id)}><MapPin size={14}/><span>{c.community_name}<small>{c.state} · {c.community_id}</small></span><ArrowUpRight size={14}/></button>):<p>No matching communities</p>}</div>}</div><div className="header-actions"><span className="synthetic-pill"><span/>Synthetic workspace</span><button className="icon-button" aria-label="About this workspace" aria-expanded={info} onClick={()=>setInfo(x=>!x)}><CircleHelp size={19}/></button></div></header>
+    <div className="context-bar"><nav aria-label="Breadcrumb"><button onClick={()=>chooseState('')}><Layers3 size={14}/>Australia</button>{state&&<><ChevronRight size={12}/><button onClick={()=>chooseState(state)}>{state}</button></>}{community&&<><ChevronRight size={12}/><button onClick={()=>chooseCommunity(community)}>{communityData?.community_name}</button></>}</nav><div className="period-control"><CalendarDays size={14}/><select aria-label="Observation period" value={period} onChange={e=>setPeriod(e.target.value)}><option value="last12">Last 12 months</option><option value="last3">Last 3 months</option><option value="all">All observed history</option>{period.match(/^\d{4}-\d{2}$/)&&<option value={period}>{new Date(period+'-15').toLocaleDateString('en-AU',{month:'long',year:'numeric'})}</option>}</select><span className="period-date">Through {date(boot?.observedThrough||'2025-10-31')}</span></div></div>
+    {info&&<div className="info-banner"><Info size={18}/><div><strong>A synthetic staff demonstration, not a clinical system.</strong><p>Area-level statistics only. Historical baseline: 31 Oct 2025. No individual records or identifiers are exposed. Counts of 1 to 4 are masked. Laundry and weather measurements are not available.</p></div><button className="icon-button" aria-label="Close workspace information" onClick={()=>setInfo(false)}><X size={17}/></button></div>}
+    <main className="workspace"><section className="map-panel" aria-label="Geographic explorer">{boot&&geometry?<AustraliaMap geometry={geometry} states={boot.states} points={summary?.communities||[]} state={state} community={community} onState={chooseState} onCommunity={chooseCommunity}/>:<Loading/>}<div className="simulation-note"><span className="live-dot"/><span>Area-level observations</span><span className="local-indicator"><ShieldCheck size={12}/>Local workspace</span></div></section>
+    <aside className="detail-panel" ref={panel} aria-label="Selected area details">
+      {error?<div className="panel-content"><Empty title="Couldn’t connect to the records">{error} Make sure the local data server is running.</Empty><button className="primary-button" onClick={()=>window.location.reload()}>Try again</button></div>:!summary||!boot?<Loading/>:<div className={`panel-content ${loading?'refreshing':''}`} aria-busy={loading}>
+      <div className="panel-heading"><div><span className="eyebrow">{community?'COMMUNITY SNAPSHOT':state?'STATE SNAPSHOT':'NETWORK SNAPSHOT'}</span><h2>{community?summary.title:state?summary.title:'The whole picture.'}</h2><p>{community?communityData?.clinic_name:isCovered?`${summary.communityCount} synthetic communities · recorded activity`:'This dataset does not include records for this state.'}</p></div><span className="section-icon">{community?<MapPin size={20}/>:<Activity size={20}/>}</span></div>
+      {!isCovered?<Empty title="No dataset coverage">The boundary is shown for context. No records here does not mean no disease. Choose WA, NT, QLD, SA, or NSW.</Empty>:<>
+      <div className="metric-row"><div><span>Tests recorded</span><strong>{displayCount(summary.counts.tests)}</strong><small>Across the selected period</small></div><div><span>Positive results</span><strong>{displayCount(summary.counts.positives)}</strong><small>{summary.counts.positivitySuppressed?'Small-count rate hidden':summary.counts.positivity!==null?`${summary.counts.positivity}% of valid tests`:'No valid tests'}</small></div><div><span>Follow-ups open</span><strong>{displayCount(summary.counts.followupOpen)}</strong><small>Among referred visits</small></div></div>
+      <Planning key={`${state}/${community}`} state={state} community={community}/>
+      <Trend data={summary} onMonth={setPeriod}/><Pathway s={summary.counts}/><AreaStats s={summary.counts}/>
+      {!community&&<section className="community-section"><div className="section-heading"><div><span className="eyebrow">EXPLORE A LITTLE CLOSER</span><h3>{state?'Communities':'Start with a state'}</h3></div><span className="subtle-label">Alphabetical</span></div>{state?<div className="community-list">{summary.communities.map(c=><button key={c.id} onClick={()=>chooseCommunity(c.id)}><span className="community-mini-icon"><MapPin size={14}/></span><span><strong>{c.name}</strong><small>{c.programme?c.clinic:'Register records only'}</small></span><ChevronRight size={15}/></button>)}</div>:<div className="state-list">{boot.states.filter(s=>s.hasData).sort((a,b)=>a.name.localeCompare(b.name)).map(s=><button key={s.id} onClick={()=>chooseState(s.id)}><span className="state-code">{s.id}</span><span>{s.name}</span><ArrowUpRight size={15}/></button>)}</div>}</section>}
+      {summary.markers.length>0&&<details className="disclosure"><summary><span>Recorded programme changes</span><ChevronDown size={14}/></summary>{summary.markers.map(m=><div className="initiative" key={m.label}><span>{date(m.date)}</span><strong>{m.label}</strong></div>)}<p className="chart-note">Invented initiatives. No laundry-use, rainfall, or temperature measurements are available.</p></details>}
+      <footer className="panel-footer"><ShieldCheck size={13}/><span>Synthetic aggregates. Planning estimates are not clinical predictions.</span></footer>
+      </>}
+      </div>}
+    </aside></main>
+  </div>
+}
+
+type Released = {scope:string;period:string;final_text:string;approved_at:string}
+function CommunityReports(){
+  const [rows,setRows]=useState<Released[]>([])
+  const [error,setError]=useState('')
+  async function load(file?:File) {
+    setError('');setRows([])
+    if(!file)return
+    try{
+      const data=JSON.parse(await file.text())
+      if(data.format!=='fieldwork-community-v1'||!Array.isArray(data.summaries)||!data.summaries.length||
+        !data.summaries.every((r:Released)=>r&&Object.keys(r).length===4&&
+          [r.scope,r.period,r.final_text,r.approved_at].every(x=>typeof x==='string'&&x.trim())&&Number.isFinite(Date.parse(r.approved_at))))throw Error()
+      setRows(data.summaries)
+    }catch{setError('Select a community summary export from Clinic view. Internal logs are not supported.')}
+  }
+  return <main className="role-page"><span className="eyebrow">FIELDWORK · COMMUNITY</span>
+    <h1>Approved summaries</h1><p>Open a community release from Clinic view. The file stays on this device. This prototype cannot authenticate the approval.</p>
+    <input type="file" aria-label="Open approved summaries" accept=".json" onChange={e=>load(e.target.files?.[0])}/>
+    {error&&<p role="alert">{error}</p>}
+    {rows.map((r,i)=><article key={i}><h2>{r.scope}</h2><p>{r.period} · Approved {date(r.approved_at)}</p><p>{r.final_text}</p></article>)}
+  </main>
+}
+
+
+export default function App(){
+  const [view,setView]=useState('aggregate');
+  return <><div className="role-strip"><label>Workspace <select value={view} onChange={e=>setView(e.target.value)}><option value="aggregate">Area-level analysis</option><option value="community">Approved community summaries</option></select></label><span>Synthetic demo. No individual records or identifiers.</span></div>{view==='community'?<CommunityReports/>:<Workspace/>}</>;
+}

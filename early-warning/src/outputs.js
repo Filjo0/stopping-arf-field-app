@@ -6,7 +6,7 @@ export const STATUS = [
   { label: 'More testing, positivity stable', color: 'var(--st-testing)' },
   { label: 'Insufficient surveillance coverage', color: 'var(--st-insufficient)' },
   { label: 'Increasing observed burden', color: 'var(--st-increasing)' },
-  { label: 'Potential outbreak', color: 'var(--st-outbreak)' },
+  { label: 'Unusual positivity, review', color: 'var(--st-outbreak)' },
 ];
 export const INSUFFICIENT = 2;
 
