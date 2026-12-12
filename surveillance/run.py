@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from gas_surveillance import baseline, burden, context, detect, forecast, ingest, simulate
+from gas_surveillance import baseline, burden, context, detect, forecast, ingest, pathway, simulate
 
 HERE = Path(__file__).resolve().parent
 TRAIN_WEEKS = 104        # two full years to learn the baseline; everything after is monitored prospectively
@@ -208,6 +208,7 @@ def main() -> None:
         "forecast": bt, "burden": bur, "context": ctx, "demo": demo,
     }
     out = HERE / "out"; out.mkdir(exist_ok=True)
+    results["clinic"] = pathway.build(args.data)   # visit-level rows for the Clinic view tab
     payload = json.dumps(results, separators=(",", ":"), default=lambda o: o.item() if hasattr(o, "item") else str(o))
     (out / "results.json").write_text(payload)
     print(f"wrote {out / 'results.json'}")

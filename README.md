@@ -6,8 +6,8 @@ It answers: what are we seeing, can we trust the numbers, are people getting tim
 
 ## Status
 
-- **Surveillance dashboard (Matthew):** two-channel early warning that tells a testing surge from rising positivity, with forecasts, burden limits and data-quality checks. Currently on branch `GAS-Early-Warning-&-Disease-Intelligence`, folder `surveillance/`; see its README to run it.
-- **Clinic view (in progress):** care-pathway funnel, time to treatment and an approved plain-English read-out. Brief: [briefs/CLINIC_VIEW.md](briefs/CLINIC_VIEW.md).
+- **Run the demo:** open [surveillance/out/dashboard.html](surveillance/out/dashboard.html) in a browser. It is one self-contained file and works offline. It opens on the **Clinic view** (care pathway, time to treatment, approved read-out); the other tabs are Matthew's early-warning engine (testing surge vs rising positivity), scenario tests, evaluation, burden limits and data quality. To rebuild it: see [surveillance/README.md](surveillance/README.md).
+- **Clinic view:** built from [briefs/CLINIC_VIEW.md](briefs/CLINIC_VIEW.md); data from `surveillance/gas_surveillance/pathway.py`, checked by `surveillance/tests/test_pathway.py`.
 - **Shared data model:** [model/model.sql](model/model.sql), documented in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
 
 ## Team plan

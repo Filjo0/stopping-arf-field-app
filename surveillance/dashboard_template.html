@@ -101,7 +101,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
   <nav role="tablist" id="tabs"></nav>
 </header>
 <main>
-  <section id="tab-situation">
+  <section id="tab-clinic" class="hide"></section>
+  <section id="tab-situation" class="hide">
     <div class="row controls">
       <div class="seg" id="level"><button data-v="communities" aria-pressed="true">Communities</button><button data-v="regions" aria-pressed="false">Regions</button></div>
       <label>Week of <b id="weekLabel" style="color:var(--ink);min-width:86px"></b><input type="range" id="week" min="0" step="1" aria-label="Week shown"></label>
@@ -222,6 +223,193 @@ function interval(y, n) {
   return [Math.max(0, mean - 1.645 * sd), Math.min(1, mean + 1.645 * sd)];
 }
 
+/* ---------- Clinic view: care pathway, time to treatment, approved read-out ---------- */
+const CV = DATA.clinic, V = CV.visits;
+const cstate = { scope: null, dg: 'all', period: '3m', hide: true };
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+const dataToMonth = CV.data_to.slice(0, 7), lastDay = new Date(+CV.data_to.slice(0, 4), +CV.data_to.slice(5, 7), 0).getDate();
+const partialIdx = +CV.data_to.slice(8, 10) < lastDay ? CV.months.indexOf(dataToMonth) : -1;
+const lastFull = partialIdx >= 0 ? partialIdx - 1 : CV.months.length - 1;
+const PERIODS = {
+  '1m': { label: 'Latest complete month', from: lastFull, to: lastFull },
+  '3m': { label: 'Last 3 complete months', from: lastFull - 2, to: lastFull },
+  '12m': { label: 'Last 12 complete months', from: lastFull - 11, to: lastFull },
+  'all': { label: 'Whole period (2023 to 2025)', from: 0, to: CV.months.length - 1 },
+};
+const mName = i => new Date(CV.months[i] + '-01T00:00:00').toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
+const periodText = p => p.from === p.to ? mName(p.from) : `${mName(p.from)} to ${mName(p.to)}`;
+function scopeComms() {
+  const s = cstate.scope;
+  if (s === 'all') return CV.communities.map((_, i) => i);
+  if (s.startsWith('r:')) return CV.communities.map((c, i) => c.region === s.slice(2) ? i : -1).filter(i => i >= 0);
+  return [+s.slice(2)];
+}
+function scopeName() {
+  const s = cstate.scope;
+  if (s === 'all') return 'All program communities';
+  if (s.startsWith('r:')) return CV.communities.find(c => c.region === s.slice(2)).region_name;
+  return CV.communities[+s.slice(2)].name;
+}
+function rows(from, to) {
+  const cs = new Set(scopeComms()), out = [];
+  for (let i = 0; i < V.c.length; i++) {
+    if (!cs.has(V.c[i]) || V.m[i] < from || V.m[i] > to) continue;
+    if (cstate.dg === 'skin' && V.dg[i] !== 0) continue;
+    if (cstate.dg === 'throat' && V.dg[i] !== 1) continue;
+    out.push(i);
+  }
+  return out;
+}
+function measures(ix) {
+  const pos = ix.filter(i => V.r[i] === 3), treated = pos.filter(i => V.tr[i] === 1);
+  const days = treated.map(i => V.dt[i]).filter(d => d >= 0);
+  const ref = ix.filter(i => V.rf[i] === 1);
+  return {
+    visits: ix.length, people: new Set(ix.map(i => V.p[i])).size,
+    tested: ix.filter(i => V.t[i] > 0).length, valid: ix.filter(i => V.r[i] >= 2).length,
+    noValid: ix.filter(i => V.r[i] === 1).length, pos: pos.length, neg: ix.filter(i => V.r[i] === 2).length,
+    treated: treated.length, sameDay: treated.filter(i => V.dt[i] === 0).length, medDays: median(days),
+    referred: ref.length, followed: ref.filter(i => V.fu[i] === 1).length,
+    hPoct: median(ix.filter(i => V.t[i] === 1 && V.h[i] >= 0).map(i => V.h[i])),
+    hCult: median(ix.filter(i => V.t[i] === 2 && V.h[i] >= 0).map(i => V.h[i])),
+  };
+}
+const hidden = v => cstate.hide && v > 0 && v < 5;
+const n = v => hidden(v) ? '<5' : v.toLocaleString();
+const share = (a, b) => !b || hidden(a) || hidden(b) ? '–' : Math.round(100 * a / b) + '%';
+const num1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toLocaleString();
+
+function renderClinic() {
+  const root = $('#tab-clinic'); root.replaceChildren();
+  if (cstate.scope == null) cstate.scope = 'r:' + (CV.communities.some(c => c.region === 'R01') ? 'R01' : CV.communities[0].region);
+  const P0 = PERIODS[cstate.period], ix = rows(P0.from, P0.to), M = measures(ix);
+
+  // controls
+  const scopeSel = el('select', { 'aria-label': 'Community or region' });
+  scopeSel.append(el('option', { value: 'all', text: 'All program communities' }));
+  const regions = [...new Map(CV.communities.map(c => [c.region, c.region_name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  regions.forEach(([rid, rname]) => {
+    const og = el('optgroup', { label: rname });
+    og.append(el('option', { value: 'r:' + rid, text: rname + ' (whole region)' }));
+    CV.communities.forEach((c, i) => { if (c.region === rid) og.append(el('option', { value: 'c:' + i, text: c.name })); });
+    scopeSel.append(og);
+  });
+  scopeSel.value = cstate.scope; scopeSel.onchange = () => { cstate.scope = scopeSel.value; renderClinic(); };
+  const perSel = el('select', { 'aria-label': 'Period' });
+  Object.entries(PERIODS).forEach(([k, p]) => perSel.append(el('option', { value: k, text: p.label })));
+  perSel.value = cstate.period; perSel.onchange = () => { cstate.period = perSel.value; renderClinic(); };
+  const seg = el('div', { class: 'seg' });
+  [['all', 'All presentations'], ['skin', 'Skin sores'], ['throat', 'Sore throat']].forEach(([k, lb]) => {
+    const b = el('button', { 'aria-pressed': String(cstate.dg === k), text: lb }); b.onclick = () => { cstate.dg = k; renderClinic(); }; seg.append(b);
+  });
+  const hide = el('input', { type: 'checkbox' }); hide.checked = cstate.hide; hide.onchange = () => { cstate.hide = hide.checked; renderClinic(); };
+  root.append(el('div', { class: 'row controls' }, scopeSel, perSel, seg, el('label', {}, hide, 'Hide counts under 5')));
+  root.append(el('p', { class: 'sub', text: `${scopeName()} · ${periodText(P0)}${P0.to === partialIdx ? ' (December 2025 is a partial month: data ends ' + fmtDate(CV.data_to) + ')' : ''}. Counts are visits; one person can visit more than once.` }));
+
+  // tiles
+  const tile = (v, label, sub) => el('div', { class: 'card' }, el('div', { class: 'v', text: v }), el('div', { text: label }), el('div', { class: 'sub', text: sub }));
+  root.append(el('div', { class: 'stat' },
+    tile(n(M.visits), 'Clinic visits', `by ${n(M.people)} people`),
+    tile(n(M.valid), 'Tests with a valid result', `${n(M.pos)} positive`),
+    tile(share(M.pos, M.valid), 'Positivity', `${n(M.pos)} of ${n(M.valid)} valid tests`),
+    tile(M.medDays == null ? '–' : num1(M.medDays) + (M.medDays === 1 ? ' day' : ' days'), 'Median time, visit to treatment',
+      `${share(M.sameDay, M.treated)} of treated positive visits treated the same day`)));
+
+  // care pathway (branching, not a funnel)
+  const bar = (v, of, color) => el('span', { style: `display:inline-block;height:10px;border-radius:2px;background:${color};width:${of ? Math.max(hidden(v) ? 4 : 2, Math.round(160 * v / of)) : 0}px;vertical-align:middle;margin-right:8px` });
+  const step = (depth, label, v, of, color, note) => el('div', { style: `display:flex;align-items:center;gap:6px;padding:4px 0 4px ${depth * 22}px;border-bottom:1px solid var(--grid)` },
+    el('span', { style: 'width:230px', text: (depth ? '└ ' : '') + label }), bar(v, M.visits, color),
+    el('b', { style: 'width:52px;text-align:right', text: n(v) }), el('span', { class: 'sub', style: 'margin-left:8px', text: note || '' }));
+  const path = el('div', { class: 'card' }, el('h2', { text: 'Care pathway' }),
+    el('p', { class: 'sub', text: 'Each branch splits the step above it. A negative result is a normal outcome, not a gap.' }),
+    step(0, 'Clinic visits', M.visits, 0, '#17324D'),
+    step(1, 'Tested', M.tested, 0, '#3978B8', share(M.tested, M.visits) + ' of visits'),
+    step(1, 'Not tested (not eligible)', M.visits - M.tested, 0, '#9aa7b4'),
+    step(2, 'Valid result', M.valid, 0, '#3978B8', share(M.valid, M.tested) + ' of tests'),
+    step(2, 'No valid result, even after repeat', M.noValid, 0, '#B76A12', M.noValid ? 'result needs review' : ''),
+    step(3, 'Positive', M.pos, 0, '#7956B8', share(M.pos, M.valid) + ' of valid results'),
+    step(3, 'Negative', M.neg, 0, '#9aa7b4'),
+    step(4, 'Treatment recorded', M.treated, 0, '#168678', `${n(M.sameDay)} on the day of the visit`),
+    step(4, 'No treatment recorded', M.pos - M.treated, 0, '#B76A12', M.pos - M.treated ? 'check the record' : ''),
+    el('h3', { style: 'margin-top:12px', text: 'Follow-up (separate pathway, from all visits)' }),
+    step(0, 'Referred for follow-up', M.referred, 0, '#3978B8'),
+    step(1, 'Follow-up completed', M.followed, 0, '#168678', share(M.followed, M.referred) + ' of referrals'),
+    step(1, 'Completion not recorded', M.referred - M.followed, 0, '#B76A12'));
+  const speed = el('div', { class: 'card' }, el('h2', { text: 'How fast' }),
+    el('table', {}, el('tr', {}, el('td', { text: 'Point-of-care result (median)' }), el('td', { class: 'n', text: M.hPoct == null ? '–' : num1(M.hPoct) + ' h' })),
+      el('tr', {}, el('td', { text: 'Lab culture result (median)' }), el('td', { class: 'n', text: M.hCult == null ? '–' : num1(M.hCult) + ' h' })),
+      el('tr', {}, el('td', { text: 'Visit to treatment, treated positives (median)' }), el('td', { class: 'n', text: M.medDays == null ? '–' : num1(M.medDays) + ' d' })),
+      el('tr', {}, el('td', { text: 'Treated the same day' }), el('td', { class: 'n', text: share(M.sameDay, M.treated) }))));
+  const comm = cstate.scope.startsWith('c:') ? CV.communities[+cstate.scope.slice(2)] : null;
+  if (comm) speed.append(el('p', { class: 'sub', style: 'margin-top:8px', text: comm.poct_start ? `Point-of-care testing started here on ${fmtDate(comm.poct_start)}.` : 'Point-of-care testing has not started here; results come from lab culture.' }));
+  root.append(el('div', { class: 'grid2', style: 'grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)' }, path, speed));
+
+  // trends: tests, positivity, time to treatment
+  const tFrom = cstate.period === 'all' ? 0 : Math.max(0, P0.to - 11), tTo = P0.to;
+  const idx = []; for (let m = tFrom; m <= tTo; m++) idx.push(m);
+  const per = idx.map(m => measures(rows(m, m)));
+  const labels = idx.map(m => fmtMonth(CV.months[m]) + (m === partialIdx ? '*' : ''));
+  const wet = idx.map(m => [11, 12, 1, 2, 3, 4].includes(+CV.months[m].slice(5, 7)));
+  const c1 = el('div'), c2 = el('div'), c3 = el('div');
+  chart(c1, { labels, title: 'Tests and positives', series: [
+    { name: 'Valid tests', type: 'bar', color: '#3978B8', values: per.map(x => x.valid), fmt: v => n(v) },
+    { name: 'Positive', type: 'line', color: '#7956B8', values: per.map(x => x.pos), fmt: v => n(v) }], yFmt: v => v, xEvery: Math.ceil(idx.length / 6) });
+  chart(c2, { labels, title: 'Positivity', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
+    { name: 'Positivity', type: 'line', color: '#7956B8', values: per.map(x => x.valid >= (cstate.hide ? 5 : 1) ? x.pos / x.valid : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
+  chart(c3, { labels, title: 'Same-day treatment', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
+    { name: 'Treated the same day (of treated positives)', type: 'line', color: '#168678', values: per.map(x => x.treated >= (cstate.hide ? 5 : 1) ? x.sameDay / x.treated : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
+  const wetNote = wet.some(Boolean) ? 'Wet season months: November to April.' : '';
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Over time' }),
+    el('p', { class: 'sub', text: `Monthly, ${fmtMonth(CV.months[tFrom])} to ${fmtMonth(CV.months[tTo])}. ${wetNote} ${partialIdx >= tFrom && partialIdx <= tTo ? '* partial month.' : ''} Gaps mean fewer than 5 tests that month.` }),
+    el('div', { class: 'charts3' }, el('div', {}, el('h3', { text: 'Valid tests and positives' }), c1), el('div', {}, el('h3', { text: 'Positivity' }), c2),
+      el('div', {}, el('h3', { text: 'Time to treatment: treated the same day' }), c3))));
+
+  // read-out, review and approval
+  const text = readout(M, P0);
+  const box = el('textarea', { rows: 5, style: 'width:100%;font:inherit;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink)' });
+  box.value = text;
+  const aud = el('select', {}); ['Internal clinic team', 'ACCHO management', 'Regional public health team', 'Community summary'].forEach(a => aud.append(el('option', { text: a })));
+  const who = el('input', { type: 'text', placeholder: 'Approved by (role, e.g. Clinic manager)', style: 'min-width:260px' });
+  const status = el('span', { class: 'sub' });
+  const ai = el('button', { text: 'Draft with local AI' });
+  ai.onclick = async () => {
+    status.textContent = 'Asking the local model…';
+    try {
+      const r = await fetch('http://127.0.0.1:18088/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        temperature: 0, max_tokens: 300, messages: [
+          { role: 'system', content: 'You write short plain-English summaries for a remote Aboriginal community health service manager. Use only the numbers given; never calculate new numbers, never compare with other communities, never give clinical advice. Strengths-based, neutral wording. Describe records ("no treatment recorded"), never say someone missed care. 3 to 5 sentences.' },
+          { role: 'user', content: `Audience: ${aud.value}. Write the summary from these figures: ${JSON.stringify({ place: scopeName(), period: periodText(P0), presentations: cstate.dg, ...M, hidden_under_5: cstate.hide })}` }] }) });
+      const j = await r.json(); box.value = j.choices[0].message.content.trim(); status.textContent = 'AI draft. Check every number against the figures above before approving.';
+    } catch (e) { status.textContent = 'Local AI is offline; the template draft is shown instead.'; }
+  };
+  const approve = el('button', { text: 'Approve' });
+  const KEY = 'strep_readout_approvals';
+  approve.onclick = () => {
+    if (!who.value.trim()) { status.textContent = 'Enter who is approving (a role, never a patient name).'; who.focus(); return; }
+    const rec = { scope: scopeName(), period: periodText(P0), presentations: cstate.dg, audience: aud.value, numbers: M, draft: text, final_text: box.value, approved_by: who.value.trim(), approved_at: new Date().toISOString() };
+    const all = JSON.parse(localStorage.getItem(KEY) || '[]'); all.push(rec); localStorage.setItem(KEY, JSON.stringify(all));
+    status.textContent = `Approved by ${rec.approved_by} for ${rec.audience}, ${new Date(rec.approved_at).toLocaleString('en-AU')}.`;
+  };
+  const dl = el('button', { text: 'Download approvals' });
+  dl.onclick = () => { const a = el('a', { href: URL.createObjectURL(new Blob([localStorage.getItem(KEY) || '[]'], { type: 'application/json' })), download: 'approved-readouts.json' }); a.click(); };
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Monthly read-out: review and approve' }),
+    el('p', { class: 'sub', text: 'Drafted from the numbers on this page. A person checks, edits and approves it before it is shared. Nothing is shared automatically.' }),
+    box, el('div', { class: 'row', style: 'margin-top:8px' }, el('label', { class: 'sub' }, 'Audience ', aud), who, ai, approve, dl), el('div', { style: 'margin-top:6px' }, status),
+    el('p', { class: 'sub', style: 'margin-top:8px', text: 'Prototype: approvals are kept in this browser only. Synthetic data; communities and locations are invented.' })));
+}
+function readout(M, P0) {
+  const where = scopeName(), dgTxt = cstate.dg === 'skin' ? ' with skin sores' : cstate.dg === 'throat' ? ' with sore throats' : '';
+  const s = [`From ${periodText(P0)}, ${where} recorded ${n(M.visits)} clinic visits${dgTxt} by ${n(M.people)} people.`];
+  s.push(`${n(M.valid)} tests gave a valid result and ${n(M.pos)} were positive (${share(M.pos, M.valid)}).`);
+  if (M.pos) s.push(`Treatment is recorded for ${n(M.treated)} positive visits, ${n(M.sameDay)} of them on the day of the visit.`);
+  const gaps = [];
+  if (M.pos - M.treated > 0) gaps.push(`${n(M.pos - M.treated)} positive visits have no treatment recorded`);
+  if (M.referred - M.followed > 0) gaps.push(`${n(M.referred - M.followed)} referrals have no completed follow-up recorded`);
+  if (M.noValid) gaps.push(`${n(M.noValid)} tests have no valid result`);
+  if (gaps.length) s.push(gaps.join(', ').replace(/, ([^,]*)$/, ' and $1') + '; these records are worth checking.');
+  return s.join(' ');
+}
+
 /* ---------- Situation ---------- */
 const units = () => DATA[state.level];
 const statusOf = u => u.weekly.status[state.week];
@@ -279,6 +467,9 @@ function renderSituation() {
   list.append(el('div', { class: 'sub', style: 'padding:4px 8px', text: state.level === 'communities' ? 'Listed alphabetically within region. Not a ranking.' : 'Listed alphabetically. Not a ranking.' }));
   const shown = us.filter(u => state.filter == null || statusOf(u) === state.filter);
   const groups = state.level === 'communities' ? [...new Set(shown.map(u => u.region_name))].sort() : [null];
+  // Keep the selection only if it is still in the filtered list; otherwise pick the first one shown (or none).
+  const ordered = groups.flatMap(g => shown.filter(u => !g || u.region_name === g).sort((a, b) => a.name.localeCompare(b.name)));
+  if (!ordered.some(u => u.id === state.unit)) state.unit = ordered.length ? ordered[0].id : null;
   groups.forEach(gname => {
     if (gname) list.append(el('h3', { text: gname }));
     shown.filter(u => !gname || u.region_name === gname).sort((a, b) => a.name.localeCompare(b.name)).forEach(u => {
@@ -288,9 +479,13 @@ function renderSituation() {
       list.append(b);
     });
   });
-  if (!shown.length) list.append(el('p', { class: 'sub', style: 'padding:8px', text: 'No units in this status this week.' }));
-  if (!us.some(u => u.id === state.unit)) state.unit = (shown[0] || us[0]).id;
+  if (!shown.length) {
+    list.append(el('p', { class: 'sub', style: 'padding:8px', text: 'No units in this status this week.' }));
+    $('#detail').replaceChildren(el('div', { class: 'card' }, el('p', { class: 'sub', text: 'Nothing to show: no community or region has this status in the selected week. Clear the filter to see all.' })));
+    return;
+  }
   renderDetail(us.find(u => u.id === state.unit));
+  const cur = list.querySelector('[aria-current="true"]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
 }
 function answers(A, st) {
   const ul = items => { const u = el('ul'); items.forEach(i => u.append(el('li', { text: i }))); return u; };
@@ -477,7 +672,7 @@ function renderQuality() {
 }
 
 /* ---------- wiring ---------- */
-const TABS = [['situation', 'Situation', renderSituation], ['scenario', 'Scenario test', renderScenario], ['evaluation', 'How well it works', renderEvaluation], ['burden', 'Burden and limits', renderBurden], ['quality', 'Data quality', renderQuality]];
+const TABS = [['clinic', 'Clinic view', renderClinic], ['situation', 'Early warning', renderSituation], ['scenario', 'Scenario test', renderScenario], ['evaluation', 'How well it works', renderEvaluation], ['burden', 'Burden and limits', renderBurden], ['quality', 'Data quality', renderQuality]];
 function showTab(id) {
   TABS.forEach(([k, , fn]) => { $('#tab-' + k).classList.toggle('hide', k !== id); if (k === id) fn(); });
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === id)));
@@ -495,7 +690,7 @@ document.querySelectorAll('#level button').forEach(b => b.onclick = () => {
 const [tab0, arg0] = location.hash.slice(1).split(':');
 if (tab0 === 'scenario' && DATA.demo.scenarios.some(s => s.key === arg0)) state.scenario = arg0;
 if (tab0 === 'situation' && arg0 === 'regions') document.querySelector('#level button[data-v="regions"]').click();
-showTab(TABS.some(t => t[0] === tab0) ? tab0 : 'situation');
+showTab(TABS.some(t => t[0] === tab0) ? tab0 : 'clinic');
 </script>
 </body>
 </html>
