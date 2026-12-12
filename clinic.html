@@ -110,6 +110,10 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
   #clinic-print p { margin:4pt 0; white-space:pre-wrap }
   #clinic-print footer { margin-top:9pt; border-top:1pt solid #17324d; padding-top:5pt }
 }
+button:disabled{opacity:.52;cursor:not-allowed}
+details summary{cursor:pointer;padding:9px 0}
+dialog{max-width:min(600px,90vw);color:var(--ink);background:var(--surface)}
+@media(max-width:700px){.row>*{max-width:100%;min-width:0!important}#tabs{display:flex;flex-wrap:wrap}#tabs button{min-height:40px}.card{overflow-x:auto}.stat{grid-template-columns:repeat(2,minmax(0,1fr))!important}textarea{font-size:16px!important}select,button{max-width:100%}}
 </style>
 </head>
 <body>
@@ -306,14 +310,89 @@ function downloadMonthly(period) {
 }
 
 function matchingApproval(records, period, audience, currentText) {
-  return records.slice().reverse().find(r => r.scope === scopeName() && r.period === periodText(period)
+  const newest=records.slice().reverse().find(r => r.scope === scopeName() && r.period === periodText(period)
     && r.presentations === cstate.dg && r.masked === cstate.hide && r.audience === audience
-    && r.final_text === currentText && r.approved_at && r.approved_by);
+    && r.approved_at && r.approved_by);
+  return newest?.final_text===currentText ? newest : undefined;
 }
 
+const embedded=window.parent!==window && location.protocol!=='file:'
+const qReport=new URLSearchParams(location.search)
+const requestedScope=qReport.get('clinic')
+const ci=CV.communities.findIndex(c=>c.id===requestedScope)
+if(ci>=0)cstate.scope='c:'+ci
+else if(requestedScope==='all')cstate.scope='all'
+else if(CV.communities.some(c=>c.region===requestedScope))cstate.scope='r:'+requestedScope
+if(Object.hasOwn(PERIODS,qReport.get('range')))cstate.period=qReport.get('range')
+if(['skin','throat','all'].includes(qReport.get('dg')))cstate.dg=qReport.get('dg')
+function selectedUnit(){
+  const s=cstate.scope||'r:R01'
+  return s.startsWith('c:')?CV.communities[+s.slice(2)].id:s.startsWith('r:')?s.slice(2):'all'
+}
+function syncReport(tab){
+  if(!embedded)return
+  const scope=selectedUnit()
+  parent.postMessage({type:'clinic-view',scope,unit:scope,tab,period:cstate.period,dg:cstate.dg,cohort:istate.cohort},location.origin)
+}
+// Rasterize only the report, using browser fonts for local-language characters.
+function downloadReport(title,subtitle,lines,signoff){
+  const canvas=document.createElement('canvas')
+  canvas.width=1240;canvas.height=1754
+  const ctx=canvas.getContext('2d'), pages=[]
+  let y
+  function page(){
+    ctx.fillStyle='white';ctx.fillRect(0,0,1240,1754)
+    ctx.fillStyle='#143f34';ctx.fillRect(0,0,1240,150)
+    ctx.fillStyle='white';ctx.font='bold 46px sans-serif';ctx.fillText('StreapAhead',78,94)
+    ctx.font='26px sans-serif';ctx.fillText('CLINIC REPORT    /    '+(pages.length+1),850,91)
+    ctx.fillStyle='#185b49';ctx.font='bold 43px sans-serif';ctx.fillText(title,78,236,1080)
+    ctx.font='27px sans-serif';ctx.fillText(subtitle,78,288,1080)
+    ctx.fillStyle='#526d68';ctx.font='24px sans-serif';ctx.fillText('Synthetic data  ·  Internal clinic report  ·  '+signoff,78,1668,1080)
+    y=375
+  }
+  function finish(){pages.push(atob(canvas.toDataURL('image/jpeg',.94).split(',')[1]))}
+  page()
+  for(const [heading,value] of lines){
+    if(y>1460){finish();page()}
+    ctx.fillStyle='#185b49';ctx.font='bold 31px sans-serif';ctx.fillText(heading,78,y);y+=49
+    for(const para of String(value).split('\n')){
+      let line=''
+      function write(){
+        if(y>1580){finish();page()}
+        ctx.font='30px sans-serif';ctx.fillStyle='#193d32';ctx.fillText(line,78,y,1080);line='';y+=44
+      }
+      ctx.font='30px sans-serif'
+      for(const word of para.split(/\s+/)){
+        if(line&&ctx.measureText(line+' '+word).width>1080)write()
+        line+=(line?' ':'')+word
+      }
+      write()
+    }
+    y+=36
+  }
+  finish()
+  // A4 pages with one embedded JPEG each. Offsets count bytes, including JPEG data.
+  let pdf='%PDF-1.4\n';const offsets=[0]
+  function obj(body){offsets.push(pdf.length);pdf+=(offsets.length-1)+' 0 obj\n'+body+'\nendobj\n'}
+  obj('<< /Type /Catalog /Pages 2 0 R >>')
+  obj('<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>')
+  pages.forEach((jpg,i)=>{
+    const id=3+i*3,cmd='q 595 0 0 842 0 0 cm /Report Do Q'
+    obj('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Report '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>')
+    obj('<< /Type /XObject /Subtype /Image /Width 1240 /Height 1754 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n'+jpg+'\nendstream')
+    obj('<< /Length '+cmd.length+' >>\nstream\n'+cmd+'\nendstream')
+  })
+  const at=pdf.length
+  pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+
+    'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+at+'\n%%EOF\n'
+  const url=URL.createObjectURL(new Blob([Uint8Array.from(pdf,c=>c.charCodeAt(0))],{type:'application/pdf'}))
+  el('a',{href:url,download:'StreapAhead-clinic.pdf'}).click()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
 function renderClinic() {
   const root = $('#tab-clinic'); root.replaceChildren();
   if (cstate.scope == null) cstate.scope = 'r:' + (CV.communities.some(c => c.region === 'R01') ? 'R01' : CV.communities[0].region);
+  syncReport('clinic');
   const P0 = PERIODS[cstate.period], M = measures(P0.from, P0.to);
 
   // controls
@@ -418,39 +497,75 @@ function renderClinic() {
   let initialDraft = text; box.value = text;
   const aud = el('select', {}); ['Internal clinic team', 'ACCHO management', 'Regional public health team', 'Community summary'].forEach(a => aud.append(el('option', { text: a })));
   const who = el('input', { type: 'text', placeholder: 'Approved by (role, e.g. Clinic manager)', style: 'min-width:260px' });
-  const status = el('span', { class: 'sub' });
+  const status = el('span', { class: 'sub',role:'status' });
+  box.setAttribute('aria-label','Read-out draft');who.setAttribute('aria-label','Approver role');
   const ai = el('button', { text: 'Draft with local AI' });
   if(location.protocol !== 'file:' && !['localhost','127.0.0.1'].includes(location.hostname)) ai.hidden=true;
   ai.onclick = async () => {
+    const before=box.value, audience=aud.value;ai.disabled=true;
     status.textContent = 'Asking the local model…';
     try {
       const r = await fetch('http://127.0.0.1:18088/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         temperature: 0, max_tokens: 300, messages: [
           { role: 'system', content: 'You write short plain-English summaries for a remote Aboriginal community health service manager. Use only the numbers given; never calculate new numbers, never compare with other communities, count days from the clinic visit (say "on the day of the visit", never "of the test" or "of the result"), never give clinical advice. Strengths-based, neutral wording. Describe records ("no treatment recorded"), never say someone missed care. 3 to 5 sentences.' },
           { role: 'user', content: `Audience: ${aud.value}. Write the summary from these figures: ${JSON.stringify({ approved_facts_for_draft: text })}` }] }) });
-      const j = await r.json(); initialDraft = j.choices[0].message.content.trim(); box.value = initialDraft; status.textContent = 'AI draft. Check every number against the figures above before approving.';
-    } catch (e) { status.textContent = 'Local AI is offline; the template draft is shown instead.'; }
+      const j = await r.json(); if(!box.isConnected||box.value!==before||aud.value!==audience){status.textContent='Draft changed. Your edits were kept.';return} initialDraft = j.choices[0].message.content.trim(); box.value = initialDraft; saveDraft();status.textContent = 'AI draft. Check every number against the figures above before approving.';
+    } catch (e) { status.textContent = 'Local AI is offline; your current text was kept.'; } finally {ai.disabled=false}
   };
-  const release = el('button', { text: 'Download community summaries' });
-  release.onclick = () => {
-    const summaries = JSON.parse(localStorage.getItem(KEY) || '[]')
-      .filter(r => r.audience === 'Community summary' && r.approved_at && r.approved_by && r.final_text.trim()
-        && r.scope === scopeName() && r.period === periodText(P0) && r.presentations === cstate.dg && r.masked === true)
-      .slice(-1)
-      .map(({scope,period,final_text,approved_at}) => ({scope,period,final_text,approved_at}));
-    if (!summaries.length) { status.textContent = 'Approve a Community summary for the current selection first.'; return; }
-    const url = URL.createObjectURL(new Blob([JSON.stringify({format:'fieldwork-community-v1',summaries})], {type:'application/json'}));
-    el('a',{href:url, download:'community-summaries.json'}).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  const approve = el('button', { text: 'Approve' });
-  const KEY = 'strep_readout_approvals';
+  const KEY='strep_readout_approvals'
+  const draftKey='StreapAhead:draft:'+JSON.stringify([scopeName(),periodText(P0),cstate.dg,cstate.hide])
+  const saved=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return []}}
+  const exact=()=>matchingApproval(saved(),P0,aud.value,box.value)
+  const current=()=>aud.value==='Community summary'&&cstate.hide&&exact()
+  const release=el('button',{text:'Download approved community file'})
+  const preview=el('button',{text:'Preview community summary'})
+  const approve=el('button',{text:'Approve'})
+  const stamp=r=>'Approved by '+r.approved_by+' · '+new Date(r.approved_at).toLocaleString('en-AU')
+  function refresh(){
+    const record=current()
+    release.disabled=!record
+    preview.disabled=!record
+    approve.disabled=!!exact()
+    if(record)status.textContent=stamp(record)+' · This exact text is ready for preview or download.'
+  }
+  function saveDraft(){
+    try{sessionStorage.setItem(draftKey,JSON.stringify({value:box.value,audience:aud.value,initialDraft}))}
+    catch{status.textContent='Draft storage unavailable. Copy your edits before changing views.'}
+    refresh()
+  }
+  try{
+    const draft=JSON.parse(sessionStorage.getItem(draftKey)||'null')
+    if(draft){
+      box.value=draft.value;initialDraft=draft.initialDraft;aud.value=draft.audience
+      status.textContent=exact()?stamp(exact()):'Draft restored for this selection. Review before approval.'
+    }
+  }catch{}
+  const report=()=>{
+    const r=current()
+    if(!r){status.textContent='Review and approve this exact community summary first.';refresh();return}
+    return {scope:r.scope,period:r.period,final_text:r.final_text,approved_at:r.approved_at}
+  }
+  release.onclick=()=>{
+    const r=report();if(!r)return
+    const url=URL.createObjectURL(new Blob([JSON.stringify({format:'fieldwork-community-v1',summaries:[r]})],{type:'application/json'}))
+    el('a',{href:url,download:'StreapAhead-community.json'}).click()
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }
+  preview.onclick=()=>{
+    const r=report();if(!r)return
+    if(embedded){parent.postMessage({type:'release',report:r},location.origin);return}
+    const dialog=el('dialog',{},el('h2',{text:r.scope}),el('p',{text:r.period}),el('p',{text:r.final_text}),el('p',{text:'Synthetic data · Approved '+new Date(r.approved_at).toLocaleString('en-AU')}))
+    const close=el('button',{text:'Close'});close.onclick=()=>dialog.close()
+    dialog.append(close);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal()
+  }
+  window.onstorage=event=>{if(event.key===KEY||!event.key){status.textContent='Approvals changed. Check the current version.';refresh()}}
+  refresh()
   approve.onclick = () => {
     if (!who.value.trim()) { status.textContent = 'Enter who is approving (a role, never a patient name).'; who.focus(); return; }
     if (!box.value.trim()) { status.textContent = 'Enter a summary before approving.'; return; }
     if (aud.value === 'Community summary' && !cstate.hide) { status.textContent = 'Hide small counts and review the text before approving a community summary.'; return; }
     const rec = { masked: cstate.hide, scope: scopeName(), period: periodText(P0), presentations: cstate.dg, audience: aud.value, numbers: M, draft: initialDraft, final_text: box.value, approved_by: who.value.trim(), approved_at: new Date().toISOString() };
-    const all = JSON.parse(localStorage.getItem(KEY) || '[]'); all.push(rec); localStorage.setItem(KEY, JSON.stringify(all));
+    try{const all = JSON.parse(localStorage.getItem(KEY) || '[]'); all.push(rec); localStorage.setItem(KEY, JSON.stringify(all)); saveDraft()}catch{status.textContent='Could not save approval. Check browser storage.';return}
     status.textContent = `Approved by ${rec.approved_by} for ${rec.audience}, ${new Date(rec.approved_at).toLocaleString('en-AU')}.`;
   };
   const printButton = el('button', { text: 'Print one-page summary' });
@@ -486,17 +601,32 @@ function renderClinic() {
     document.body.classList.remove('print-clinic');
     document.getElementById('clinic-print')?.remove();
   };
-  const outputs = el('div', {class:'row', style:'margin:8px 0 14px'}, printButton, exportButton,
+  const pdf=el('button',{text:'Download PDF'})
+  pdf.onclick=()=>{
+    const r=exact()
+    downloadReport(scopeName(),periodText(P0)+' · '+({all:'All presentations',skin:'Skin sores',throat:'Sore throat'})[cstate.dg],
+      [['Visits and testing',n(M.visits)+' visits by '+n(M.people)+' people. '+n(M.valid)+' valid results, '+n(M.pos)+' positive ('+share(M.pos,M.valid)+').'],
+       ['Care pathway',n(M.treated)+' positive visits with treatment recorded, '+n(M.sameDay)+' on the day of the visit. '+n(M.followed)+' of '+n(M.referred)+' referrals with follow-up recorded.'],
+       [aud.value+' · '+(r?'Approved text':'Draft'),box.value],
+       ['Disclosure',cstate.hide?'Counts of 1–4 are masked in generated figures. Review free text before release.':'Small counts visible. Keep this report internal.']],
+      r?stamp(r):'Draft · awaiting approval')
+  }
+  const jump=el('button',{text:'Review read-out ↓'})
+  jump.onclick=()=>box.scrollIntoView({block:'center'})
+  const why=el('details',{class:'sub'},el('summary',{text:'Why am I seeing this?'}),
+    el('p',{text:'Visits include repeat visits by the same person. Positivity uses valid tests. Same-day treatment uses all positive visits, including visits with no recorded treatment. The selected period applies to the report. The trend chart may show earlier months for context.'}))
+  root.querySelector('.stat').before(why)
+  const outputs = el('div', {class:'row', style:'margin:8px 0 14px'}, jump, printButton, pdf, exportButton,
     el('span', {class:'sub', text:'Selected period only · ' + (cstate.hide ? 'Counts of 1–4 shown as <5' : 'Small counts visible')}));
   root.querySelector('.stat').before(outputs);
-  const clearApproval = () => { status.textContent = 'Draft changed. Review and approve again before sharing.'; };
+  const clearApproval = () => { status.textContent = 'Draft changed. Review and approve again before sharing.'; saveDraft(); };
   box.oninput = clearApproval;
   aud.onchange = clearApproval;
   const dl = el('button', { text: 'Download internal audit log' });
   dl.onclick = () => { const a = el('a', { href: URL.createObjectURL(new Blob([localStorage.getItem(KEY) || '[]'], { type: 'application/json' })), download: 'approved-readouts.json' }); a.click(); };
   root.append(el('div', { class: 'card' }, el('h2', { text: 'Monthly read-out: review and approve' }),
-    el('p', { class: 'sub', text: 'Drafted from the numbers on this page. A person checks, edits and approves it before it is shared. Review small counts and wording before release. Community downloads include only the latest approved text for this selection. Keep the audit log internal.' }),
-    box, el('div', { class: 'row', style: 'margin-top:8px' }, el('label', { class: 'sub' }, 'Audience ', aud), who, ai, approve, dl, release), el('div', { style: 'margin-top:6px' }, status),
+    el('p', { class: 'sub', text: 'Drafted from the numbers on this page. A person checks, edits and approves it before it is shared. Review small counts and wording before release. Community downloads include only the latest approved text for this selection. Choose Community summary, enable masking, enter your role and approve to unlock the preview. Keep the audit log internal.' }),
+    box, el('div', { class: 'row', style: 'margin-top:8px' }, el('label', { class: 'sub' }, 'Audience ', aud), who, ai, approve, preview, release, dl), el('div', { style: 'margin-top:6px' }, status),
     el('p', { class: 'sub', style: 'margin-top:8px', text: 'Prototype: approvals are kept in this browser only. Synthetic data; communities and locations are invented.' })));
 }
 function readout(M, P0) {
@@ -520,7 +650,9 @@ function renderImpact() {
   const starts = [...new Set(CV.communities.filter(c => c.poct_start).map(c => c.poct_start.slice(0, 7)))].sort();
   // cohorts that still have a full 3 months after rollout and some communities waiting beyond that
   const usable = starts.filter(s => { const k = mi(s); return k >= 3 && k + 3 < CV.months.length && CV.communities.some(c => c.poct_start && mi(c.poct_start) > k + 3); });
+  if(!istate.cohort && usable.includes(qReport.get('cohort')))istate.cohort=qReport.get('cohort');
   if (istate.cohort == null) istate.cohort = usable.includes('2023-09') ? '2023-09' : usable[0];
+  syncReport('impact');
   const k = mi(istate.cohort), before = [k - 3, k - 1], after = [k + 1, k + 3];
   const rolled = new Set(), waiting = new Set();
   CV.communities.forEach((c, i) => { if (!c.poct_start) return; const s = mi(c.poct_start); if (s === k) rolled.add(i); else if (s > after[1]) waiting.add(i); });
@@ -819,14 +951,14 @@ function renderEvaluation() {
   root.append(el('div', { class: 'card' }, el('h2', { text: 'How much testing would community-level detection take?' }),
     el('p', { class: 'sub', text: 'Chance that a single community raises a potential-outbreak signal within 12 weeks, by testing rate and outbreak size, at the same false-signal rate. This is the evidence for where more testing would buy earlier warning.' }), el('div', { class: 'scroll' }, pg)));
   const R = E.real, rt = el('table');
-  rt.append(el('tr', {}, el('th', { text: `Real data, ${R.weeks} monitored weeks, ${DATA.meta.communities} communities` }), el('th', { class: 'n', text: 'Communities that signalled' }), el('th', { class: 'n', text: 'Expected by chance' })));
+  rt.append(el('tr', {}, el('th', { text: `Synthetic records, ${R.weeks} monitored weeks, ${DATA.meta.communities} communities` }), el('th', { class: 'n', text: 'Communities that signalled' }), el('th', { class: 'n', text: 'Expected by chance' })));
   [['Unusual positivity, review', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]].forEach(([a, b, c]) => rt.append(el('tr', {}, el('td', { text: a }), el('td', { class: 'n', text: b }), el('td', { class: 'n', text: c }))));
-  root.append(el('div', { class: 'card' }, el('h2', { text: 'False signals on the real data' }),
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Signals in the synthetic records' }),
     el('p', { class: 'sub', text: `Positivity in the provided data is statistically constant (chi-square per degree of freedom ${DATA.baseline.homogeneity['community-month'].chi2_per_df} over community-months), so every signal in it is a false signal. The baseline was learned on ${fmtDate(DATA.meta.train[0])} to ${fmtDate(DATA.meta.train[1])} and never saw the monitored weeks.` }), rt));
   const ft = el('table');
   ft.append(el('tr', {}, el('th', { text: 'Model' }), el('th', { class: 'n', text: 'Months ahead' }), el('th', { class: 'n', text: 'Mean absolute error' }), el('th', { class: 'n', text: 'Log score (lower is better)' }), el('th', { class: 'n', text: '80% range covered' }), el('th', { class: 'n', text: '95% range covered' })));
   F.table.forEach(r => ft.append(el('tr', {}, el('td', { text: r.model }), el('td', { class: 'n', text: r.horizon }), el('td', { class: 'n', text: r.mae.toFixed(2) }), el('td', { class: 'n', text: r.log_score.toFixed(2) }), el('td', { class: 'n', text: pct(r.cover80) }), el('td', { class: 'n', text: pct(r.cover95) }))));
-  root.append(el('div', { class: 'card' }, el('h2', { text: 'Forecast accuracy on real data: monthly positives per community' }),
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Forecast accuracy for monthly positives in synthetic communities' }),
     el('p', { class: 'sub', text: `Rolling-origin backtest, ${fmtMonth(F.origins[0])} to ${fmtMonth(F.origins[1])}: each forecast used only earlier months. A community averages ${F.mean_monthly_positives} positives a month. Forecasting a community the model has never seen (its whole region held out) gives an error of ${F.transfer.unseen} against ${F.transfer.seen} when seen.` }),
     el('div', { class: 'scroll' }, ft),
     el('p', { class: 'sub', style: 'margin-top:8px', text: 'The seasonal Poisson model beats every simple baseline and beats gradient boosting, so the simpler, explainable model is the one used.' })));
@@ -886,7 +1018,7 @@ function showTab(id) {
   TABS.forEach(([k, , fn]) => { $('#tab-' + k).classList.toggle('hide', k !== id); if (k === id) fn(); });
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === id)));
 }
-TABS.forEach(([k, label]) => { const b = el('button', { role: 'tab', 'data-k': k, text: label }); b.onclick = () => showTab(k); $('#tabs').append(b); });
+TABS.forEach(([k, label]) => { if(embedded&&!['clinic','impact'].includes(k))return; const b = el('button', { role: 'tab', 'data-k': k, text: label }); b.onclick = () => showTab(k); $('#tabs').append(b); });
 $('#gen').textContent = 'Clinic data to ' + fmtDate(CV.data_to) + ' · Weekly analysis to ' + fmtDate(DATA.meta.data.to);
 const wk = $('#week'); wk.max = DATA.meta.weeks.length - 1; wk.value = state.week;
 wk.oninput = () => { state.week = +wk.value; renderSituation(); };
@@ -899,7 +1031,13 @@ document.querySelectorAll('#level button').forEach(b => b.onclick = () => {
 const [tab0, arg0] = location.hash.slice(1).split(':');
 if (tab0 === 'scenario' && DATA.demo.scenarios.some(s => s.key === arg0)) state.scenario = arg0;
 if (tab0 === 'situation' && arg0 === 'regions') document.querySelector('#level button[data-v="regions"]').click();
-showTab(TABS.some(t => t[0] === tab0) ? tab0 : 'clinic');
+if(embedded){
+  const open=el('button',{text:'Investigate signal →'})
+  open.onclick=()=>parent.postMessage({type:'warning-link',page:selectedUnit()==='all'?'level=regions':'unit='+selectedUnit()},location.origin)
+  $('#tabs').append(open)
+}
+showTab(embedded?(qReport.get('tab')==='impact'?'impact':'clinic'):(TABS.some(t => t[0] === tab0) ? tab0 : 'clinic'));
+if(qReport.has('review'))requestAnimationFrame(()=>document.querySelector('#tab-clinic textarea')?.scrollIntoView({block:'center'}));
 </script>
 </body>
 </html>
