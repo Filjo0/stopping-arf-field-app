@@ -1,8 +1,12 @@
 # Strep A surveillance and early warning
 
-Separates a real change in Strep A infection from a change in testing, per community and region, each week. Read [docs/FEASIBILITY.md](../docs/FEASIBILITY.md) for what the data supports, the method and the results.
+Tracks test volume and observed positivity separately. Clinic view uses visits through 15 December 2025. Weekly analysis uses complete weeks through 14 December. Read [docs/FEASIBILITY.md](../docs/FEASIBILITY.md) for what the data supports, the method and the results.
 
 ## Run
+
+Open `out/dashboard.html` directly for the offline demo. To regenerate the committed data use a full run. Use `--html-only` after template changes. Quick runs are development samples and change the evaluation estimates.
+
+The evidence label compares recent valid tests with the estimated sample size for detecting a doubling in positivity odds. It describes sample size only. It does not establish an outbreak.
 
 ```bash
 uv venv .venv && uv pip install --python .venv/bin/python -r surveillance/requirements.txt

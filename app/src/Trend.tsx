@@ -12,7 +12,7 @@ export default function Trend({data,onMonth}:{data:Summary;onMonth:(month:string
   const ymax=(mode==='positivity'||(mode==='seasonal'&&seasonMeasure==='positivity'))?100:Math.max(5,...(mode==='seasonal'?data.seasonal.flatMap(s=>s.months.filter(m=>m.observed&&m.complete).map(m=>m[seasonMeasure]||0)):points.map(m=>m.tests)))*1.15;
   const y=(v:number)=>height-pad.bottom-(v/ymax)*(height-pad.top-pad.bottom);
   const x=(i:number,n:number)=>pad.left+i*(width-pad.left-pad.right)/Math.max(n-1,1);
-  const masked=(m:Month,field:'tests'|'positives'|'positivity')=>field==='positivity'?m.positivitySuppressed||m.positivity===null:m[field]>0&&m[field]<5;
+  const masked=(m:Month,field:'tests'|'positives'|'positivity')=>field==='positivity'?m.positivitySuppressed||m.positivity===null:m[field]!==0&&m[field]<5;
   const path=(ms:Month[],field:'tests'|'positives'|'positivity')=>{let fresh=true;return ms.map((m,i)=>{if(m.observed===false||masked(m,field)){fresh=true;return ''}const s=`${fresh?'M':'L'}${x(i,ms.length)},${y(m[field]||0)}`;fresh=false;return s}).join(' ')};
   return <section className="trend-section"><div className="section-heading"><div><span className="eyebrow">OVER TIME</span><h3>Activity, in context</h3></div><div className="segment-control" aria-label="Trend measure">{(['counts','positivity','seasonal'] as const).map(m=><button key={m} className={mode===m?'active':''} onClick={()=>{setMode(m);setHover(null)}}>{m==='counts'?'Counts':m==='positivity'?'Positivity':'Compare years'}</button>)}</div></div>
     {mode==='seasonal'&&<label className="season-control">Compare calendar months <select aria-label="Seasonal measure" value={seasonMeasure} onChange={e=>setSeasonMeasure(e.target.value as typeof seasonMeasure)}><option value="tests">Tests</option><option value="positives">Positive results</option><option value="positivity">Positivity (%)</option></select></label>}
@@ -37,8 +37,9 @@ function SeasonTable({data}:{data:Summary}) {
   return <details className="disclosure"><summary>Seasonal workload and positivity</summary><p className="chart-note">Australian calendar seasons. Summer is December of the previous year plus January?February. Only seasons with all three months observed are included; these are not local wet/dry-season definitions.</p><div className="table-wrap"><table className="people-table"><thead><tr><th>Season / year</th><th>Tests</th><th>Positive</th><th>Positivity</th></tr></thead><tbody>{data.seasonal.flatMap(y=>seasons.map(season=>{
     const months=season.months.map(m=>data.seasonal.find(s=>s.year===String(Number(y.year)-(m===12?1:0)))?.months[m-1]);
     if(months.some(m=>!m?.complete||!m.observed))return null;
+    const suppressed=months.some(m=>m!.tests<0||m!.positives<0||m!.valid<0);
     const sum=(key:'tests'|'positives'|'valid')=>months.reduce((n,m)=>n+(m?.[key]||0),0);
     const n=sum('valid'),p=sum('positives'),hidden=[n,p,n-p].some(v=>v>0&&v<5);
-    return <tr key={season.name+y.year}><td>{season.name} {y.year}</td><td>{displayCount(sum('tests'))}</td><td>{displayCount(p)}</td><td>{hidden?'Hidden':n?(100*p/n).toFixed(1)+'%':'?'}</td></tr>
+    return <tr key={season.name+y.year}><td>{season.name} {y.year}</td><td>{suppressed?'Hidden':displayCount(sum('tests'))}</td><td>{suppressed?'Hidden':displayCount(p)}</td><td>{hidden||suppressed?'Hidden':n?(100*p/n).toFixed(1)+'%':'?'}</td></tr>
   }))}</tbody></table></div><p className="chart-note">Positivity = positive / valid tests, pooled across the season. More positive results may reflect more testing; compare both measures. No laundry or weather exposure data is available to estimate their impact.</p></details>;
 }

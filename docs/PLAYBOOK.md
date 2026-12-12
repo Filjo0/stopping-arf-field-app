@@ -285,6 +285,33 @@ Use existing international definitions for every field so trial data is comparab
 
 **Organisers' ground rules:** synthetic data only, so no real patient, community or personal data in any tool. No diagnosing or triaging patients, and no scoring or ranking communities. Community summaries describe one community's workload; they never compare communities.
 
+### Who can see what
+
+Fieldwork opens in Public health. The role picker demonstrates the proposed workflow with synthetic records. Anyone can change the selected role and clinic. There is no authentication.
+
+| Role | Visible information | Boundary |
+| --- | --- | --- |
+| Clinic nurse or Aboriginal Health Practitioner | Selected clinic’s roster, history and analyser inbox | Roster shows pseudonymous ID, latest result and date. Age band appears only in detail. Other clinics show aggregates. |
+| Coordinator | Flagged test IDs and documentation checks | No demographics, person history or inbox. Refer questions to the clinic. |
+| Public health or regional team | Map, trends and aggregate service activity | Counts of 1–4 and related cells are hidden. No person drill-down or suppression switch. |
+| Service manager in the separate offline dashboard | Aggregate report, draft and approvals | Internal synthetic demo only. The file embeds the underlying visit rows. |
+| Community | Approved text, reporting scope, period and approval date from a community export | No raw numbers file, internal log or drafts. The demo cannot verify the file’s authenticity. |
+
+**Release workflow.** In Clinic view choose Community summary. A designated ACCHO reviewer checks the scope, language, small counts and any details that could identify someone. Edit and approve before downloading community summaries. Only open that release in Fieldwork’s Community view. Keep the internal audit log with the service. The export contains the most recent approved community text for the selected scope, period and presentation. Check the audience before distribution.
+
+**Prototype limits.** Fieldwork starts from 31 October 2025 and replays selected later samples. Clinic view includes visits through 15 December 2025. Weekly monitoring ends on 14 December. The dashboard embeds synthetic visit rows with participant indices, allows suppression to be changed and stores approvals in the browser. Use synthetic data only. For deployment the ACCHO would determine permissions, data location, consent, oversight and release conditions. Require verified identity, server-side clinic membership, disclosure review and accountable approval records before considering real data. No compliance claim is made.
+
+
+Planners and funders would receive only the reports the ACCHO approves for them. Before deployment, seek advice on the Privacy Act 1988, Australian Privacy Principles, relevant state and territory health-records laws, trial ethics and consent, and community governance. Pseudonyms and date bands alone do not guarantee anonymity.
+
+**Culturally safe design:**
+
+- Aboriginal Health Practitioners are central users and co-designers, not an afterthought.
+- Plain English, short sentences and icons; read-outs can be read aloud or yarned through at a community meeting. Interpreters and language versions are a co-design decision for each community.
+- Strengths-based wording ("most positives were treated the same day"), never deficit framing or comparisons between communities.
+- Community-approved imagery, and a cultural warning about images or names of people who have passed away.
+- Printable and exportable outputs, because many remote clinics still work on paper and share results at meetings: a one-page printable read-out, and CSV export of aggregates only, both respecting small-number hiding and ACCHO approval.
+
 Indigenous data sovereignty and offline use are design requirements, not a closing slide.
 
 **Indigenous data sovereignty:**
@@ -308,6 +335,16 @@ Indigenous data sovereignty and offline use are design requirements, not a closi
 - Hotspot maps that can identify a family in a small community.
 - AI summaries with invented numbers, or voice input that fails on Aboriginal English.
 - Arriving with a pre-built product before the brief is out.
+
+## Roadmap: after the hackathon
+
+1. **Co-design with an ACCHO:** test the clinic view and read-out with Aboriginal Health Practitioners and clinic managers; agree what leaves the service.
+2. **Real access control:** sign-in on the ACCHO's own server, roles matched to a community, audit of every view and export.
+3. **Live analyser feed:** connect the HL7 messages from the clinic's analyser, replacing the replayed history.
+4. **Opt-in reminders for families:** appointment reminders by SMS or voice, sent by the clinic, mostly for the BPG injections that prevent ARF coming back (43% of scheduled doses missed in the data). "Please contact the clinic" notices only, never a result on a shared phone. Guardian consent, since most patients are children. SMS alone has not lifted penicillin adherence in remote clinics, so reminders support the clinic's own follow-up rather than replace it.
+5. **Community feedback:** approved community summaries shared back through community channels (collective benefit).
+6. **Family access to results:** only through existing systems (My Health Record or the clinic's), never a new portal.
+7. **Not planned:** individual risk scores or treatment advice (diagnosis and triage are out of scope and would make it a regulated medical device), and any ranking of communities.
 
 ## Plan for the day
 

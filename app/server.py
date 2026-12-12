@@ -45,6 +45,34 @@ def age_at(dob, day):
     return b.year-a.year-((b.month,b.day)<(a.month,a.day))
 
 
+def age_band(dob, day):
+    age = age_at(dob, day)
+    return next((label for limit, label in [(5,'Under 5'),(10,'5–9'),(15,'10–14'),(18,'15–17')] if age < limit), '18+')
+
+
+def public_summary(summary):
+    # -1 is a display sentinel, never an observation. Suppress related cells too.
+    def protect(row):
+        for keys in [('tests','valid','positives'), ('treatedPositive','treatmentUnknown','untreatedPositive'), ('unresolved',),
+                     ('completed','referred','followupOpen','followupUnknown'), ('visits','eligible')]:
+            if any(0 < row.get(k,0) < 5 for k in keys) or ('tests' in keys and row.get('positivitySuppressed')):
+                for k in keys:
+                    if k in row: row[k] = -1
+                if 'tests' in keys:
+                    row.update(positivity=None, positivitySuppressed=True)
+        for key in ('labHours','poctHours','treatmentDays'):
+            row[key] = None
+    protect(summary['counts'])
+    for month in summary['trend']: protect(month)
+    for series in summary['seasonal']:
+        for month in series['months']: protect(month)
+    for point in summary['communities']:
+        if 0 < point['tests'] < 5: point['tests'] = -1
+        point['review'] = 0
+    summary.update(rollout=None, received=0)
+    return summary
+
+
 def mask(n):
     return "<5" if 0 < n < 5 else n
 
@@ -259,7 +287,8 @@ class Store:
     def person_rows(self,community,q='',result='',condition='',followup='',sort='id',page=1):
         if community not in self.communities: raise ValueError('Choose a community')
         _,tests=self.visible(); grouped=collections.defaultdict(list)
-        for t in tests.values(): grouped[self.participant_person.get(t['participant_id'])].append(t)
+        for t in tests.values():
+            if t['community_id']==community: grouped[self.participant_person.get(t['participant_id'])].append(t)
         output=[]
         for p in self.people.values():
             if p['community_id']!=community: continue
@@ -274,12 +303,8 @@ class Store:
             if result and result!=status: continue
             if condition and condition not in history: continue
             if followup and followup!=f: continue
-            day=latest['visit_date'] if latest else BASELINE
-            output.append({'id':p['id'],'participantIds':p['participant_ids'],'age':age_at(p['date_of_birth'],day),
-                'ageDate':day,'sex':p['sex'],'latestResult':status,'latestDate':latest['visit_date'] if latest else None,
-                'history':history,'followup':f,'source':p['source']})
-        if sort=='age': output.sort(key=lambda p:(p['age'],p['id']))
-        elif sort=='recent': output.sort(key=lambda p:(p['latestDate'] or '',p['id']),reverse=True)
+            output.append({'id':p['id'],'latestResult':status,'latestDate':latest['visit_date'] if latest else None})
+        if sort=='recent': output.sort(key=lambda p:(p['latestDate'] or '',p['id']),reverse=True)
         else: output.sort(key=lambda p:p['id'])
         page=max(1,int(page)); page_size=15
         return {'total':len(output),'page':page,'pages':max(1,(len(output)+page_size-1)//page_size),
@@ -290,7 +315,7 @@ class Store:
         p=self.people[ident]; patient=p['patient_id']; visits,tests=self.visible()
         events=[]; latest=None
         for t in tests.values():
-            if t['participant_id'] not in p['participant_ids']: continue
+            if t['community_id'] != p['community_id'] or t['participant_id'] not in p['participant_ids']: continue
             if latest is None or (t['visit_date'],t['test_id'])>(latest['visit_date'],latest['test_id']): latest=t
             events.append({'id':t['test_id'],'date':t['visit_date'],'type':'test','title':{'positive':'Strep A detected','negative':'Strep A not detected','pending':'Result pending at baseline'}.get(t['result_class'],'Instrument result unresolved'),
                 'detail':f"{t['test_type']} · {t['test_id']}"+(' · repeat run' if t['was_repeated'] else ''),
@@ -309,25 +334,43 @@ class Store:
                     'run_count','treated','referred','follow_up_completed','lab_culture_result',
                     'treatment_date','result_resolution_status','demo_received')
             safe_latest={k:latest.get(k) for k in fields}
-        return {'id':ident,'participantIds':p['participant_ids'],'patientId':patient,'sex':p['sex'],
-                'age':age_at(p['date_of_birth'],latest['visit_date'] if latest else BASELINE),
+        return {'id':ident,'participantIds':p['participant_ids'],'patientId':patient,
+                'ageBand':age_band(p['date_of_birth'],latest['visit_date'] if latest else BASELINE),
                 'ageDate':latest['visit_date'] if latest else BASELINE,'community':self.communities[p['community_id']],
                 'source':p['source'],'latest':safe_latest,'events':events,'doses':doses,
                 'history':[key.upper() for key in ['arf','rhd'] if patient and self.register[key].get(patient)]}
+
+    def flags(self):
+        _, tests = self.visible()
+        flags = []
+        for t in tests.values():
+            issues = []
+            if t['result_class']=='positive' and t['treated'] is not True:
+                issues.append('Check treatment documentation')
+            if t['referred'] and t['follow_up_completed'] is not True:
+                issues.append('Check follow-up documentation')
+            if t['result_resolution_status']=='unresolved':
+                issues.append('Reconcile result')
+            if issues:
+                flags.append({'test':t['test_id'], 'issues':issues})
+        return sorted(flags, key=lambda x:x['test'])
 
     def inbox(self):
         ids={e['message_id'] for e in self.events}; items=[]
         for t in self.candidates:
             runs=self.runs[t['test_id']]; pending=next((r for r in runs if r['message_control_id'] not in ids),None)
             received=[r for r in runs if r['message_control_id'] in ids]
-            g=self.participants[t['participant_id']]; community=self.communities[t['community_id']]
+            community=self.communities[t['community_id']]
             items.append({'testId':t['test_id'],'sampleId':runs[0]['sample_id'],'visitId':t['visit_id'],
                 'personId':self.participant_person.get(t['participant_id'],t['participant_id']),
-                'participantId':t['participant_id'],'age':age_at(g['date_of_birth'],t['visit_date']),
                 'community':community['community_name'],'communityId':t['community_id'],'state':community['state'],
                 'date':t['visit_date'],'status':'repeat ready' if received and pending else 'ready' if pending else 'received',
                 'messageId':(pending or runs[-1])['message_control_id'],'runSequence':(pending or runs[-1])['run_sequence']})
         return items
+
+    def clinic_inbox(self,clinic):
+        return [i for i in self.inbox() if i['communityId']==clinic and
+                self.people.get(i['personId'],{}).get('community_id')==clinic]
 
     def receive(self,test_id,message_id):
         candidate=next((t for t in self.candidates if t['test_id']==test_id),None)
@@ -343,8 +386,10 @@ class Store:
         return {'duplicate':False,'interpretation':run['interpretation'],'personId':item['personId'],
                 'communityId':item['communityId'],'state':item['state'],'message':'Result received and linked to the existing participant.'}
 
-    def reset(self):
-        self.events=[]; self._save(); return {'reset':True}
+    def reset(self,clinic=None):
+        ids={i['testId'] for i in self.clinic_inbox(clinic)} if clinic else None
+        self.events=[e for e in self.events if e['test_id'] not in ids] if ids is not None else []
+        self._save(); return {'reset':True}
 
 
 def handler(store):
@@ -364,7 +409,7 @@ def handler(store):
                 with store.lock:
                     if url.path=='/api/bootstrap': return self.send_json(store.bootstrap())
                     if url.path=='/api/geometry': return self.send_json(store.geometry)
-                    if url.path=='/api/summary': return self.send_json(store.summary(**{k:q[k] for k in ['state','community','period'] if k in q}))
+                    if url.path=='/api/summary': return self.send_json(public_summary(store.summary(**{k:q[k] for k in ['state','community','period'] if k in q})))
                     if url.path=='/api/planning':
                         from planning import planning
                         return self.send_json(planning(store,**{k:q[k] for k in ['state','community','intervention','outcome','window','start'] if k in q}))
@@ -394,7 +439,7 @@ def handler(store):
                 data=json.loads(self.rfile.read(length) or b'{}')
                 with store.lock:
                     if self.path=='/api/receive': return self.send_json({'error':'Individual imports are not available'},404)
-                    if self.path=='/api/reset': return self.send_json(store.reset())
+                    if self.path=='/api/reset': return self.send_json({'error':'Replay is internal only'},404)
                 self.send_json({'error':'Unknown endpoint'},404)
             except (ValueError,KeyError,TypeError) as error: self.send_json({'error':str(error)},400)
     return Handler

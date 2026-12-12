@@ -16,6 +16,10 @@ Open **http://127.0.0.1:8765**. On macOS/Linux use `npm` instead of `npm.cmd`. I
 
 For frontend development, leave the API running and execute `npm.cmd --prefix app run dev`; Vite uses port 5173 and proxies `/api` to 8765. The production Python server serves the compiled app on one port. Use `--port` to change its production port (the development proxy defaults to 8765).
 
+## Workspace access
+
+Area-level analysis and the approved community-summary viewer are available. Individual records, coordinator test-ID queues and instrument inbox routes are disabled for all request headers. This supersedes earlier role previews. The community viewer remains local and cannot authenticate approval. Summary masking from main is retained.
+
 ## What is included
 
 - Local ABS state outlines, all eight states/territories selectable; explicit no-coverage states.

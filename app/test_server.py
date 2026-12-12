@@ -98,14 +98,32 @@ class AppDataTests(unittest.TestCase):
     def test_people_filters_and_linked_history(self):
         response=self.store.person_rows('C001',condition='RHD')
         self.assertGreater(response['total'],0)
-        self.assertTrue(all('RHD' in p['history'] for p in response['people']))
+        self.assertTrue(all(set(p)=={'id','latestDate','latestResult'} for p in response['people']))
         person=response['people'][0]
         result=self.store.person_rows('C001',q=person['id'])
         self.assertEqual(result['total'],1)
         detail=self.store.person(person['id'])
         self.assertTrue(all(e['date']<=BASELINE for e in detail['events']))
         self.assertIn('RHD',detail['history'])
+        self.assertIn('ageBand',detail)
+        self.assertNotIn('age',detail)
+        self.assertNotIn('sex',detail)
+        self.assertTrue(all('age' not in i and 'sex' not in i for i in self.store.inbox()))
         self.assertEqual(detail['community']['community_id'],'C001')
+
+    def test_role_projections(self):
+        from server import public_summary
+        first=self.store.inbox()[0]
+        self.assertTrue(self.store.clinic_inbox(first['communityId']))
+        self.assertFalse(self.store.clinic_inbox('outside'))
+        self.assertTrue(all(set(f)=={'test','issues'} for f in self.store.flags()))
+        report=public_summary(self.store.summary(community=first['communityId']))
+        self.assertIsNone(report['rollout'])
+        for row in report['trend']+[report['counts']]:
+            for key in ('visits','tests','positives','valid','referred','completed','followupOpen'):
+                self.assertFalse(0<row[key]<5)
+            if row['positivitySuppressed']:
+                self.assertIsNone(row['positivity'])
 
     def test_reset_restores_baseline_and_no_future_season(self):
         before=self.store.summary(period='all')['counts']

@@ -11,14 +11,14 @@ function Empty({title,children}:{title:string;children:React.ReactNode}){return 
 
 function Pathway({s}:{s:Stats}) {
   return <section className="pathway-section"><div className="section-heading"><div><span className="eyebrow">THE RECORDED PATHWAY</span><h3>From visit to result</h3></div><span className="subtle-label">Visit-level counts</span></div>
-    <div className="pathway">{[{name:'Visits',n:s.visits},{name:'Eligible',n:s.eligible},{name:'Tested',n:s.tests},{name:'Valid result',n:s.valid}].map((p,i)=><div key={p.name} className="pathway-step"><span>{p.name}</span><strong>{displayCount(p.n)}</strong><div className="pathway-track"><i style={{width:`${Math.max(3,100*p.n/Math.max(s.visits,1))}%`}}/></div>{i<3&&<ChevronRight size={13}/>}</div>)}</div>
+    <div className="pathway">{[{name:'Visits',n:s.visits},{name:'Eligible',n:s.eligible},{name:'Tested',n:s.tests},{name:'Valid result',n:s.valid}].map((p,i)=><div key={p.name} className="pathway-step"><span>{p.name}</span><strong>{displayCount(p.n)}</strong><div className="pathway-track"><i style={{width:p.n<0||s.visits<0?0:`${Math.max(3,100*p.n/Math.max(s.visits,1))}%`}}/></div>{i<3&&<ChevronRight size={13}/>}</div>)}</div>
     <div className="followup-line"><span><CheckCheck size={15}/>Follow-up</span><strong>{displayCount(s.completed)} <small>completed of</small> {displayCount(s.referred)} <small>referred</small></strong></div>
     {s.followupUnknown>0&&<p className="chart-note">{displayCount(s.followupUnknown)} referred records have unknown completion.</p>}
   </section>
 }
 
 function AreaStats({s}:{s:Stats}) { return <section className="area-stats"><div className="section-heading"><div><span className="eyebrow">SELECTED AREA & PERIOD</span><h3>Care and testing summary</h3></div></div><div className="aggregate-grid">{[["Positive tests: treatment recorded",displayCount(s.treatedPositive)],["Positive tests: no treatment recorded",displayCount(s.untreatedPositive)],["Positive tests: treatment unknown",displayCount(s.treatmentUnknown)],["Unresolved results",displayCount(s.unresolved)],["Median PoCT turnaround",s.poctHours===null?"Unavailable":s.poctHours+" h"],["Median lab turnaround",s.labHours===null?"Unavailable":s.labHours+" h"]].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><p className="chart-note">Counts describe testing episodes, not unique people. Treatment recording does not establish clinical need. Medians require five observations.</p></section> }
-export default function App(){
+function Workspace(){
   const [boot,setBoot]=useState<Bootstrap|null>(null);const [geometry,setGeometry]=useState<MapGeometry|null>(null);
   const [summary,setSummary]=useState<Summary|null>(null);const [state,setState]=useState('');const [community,setCommunity]=useState('');const [period,setPeriod]=useState('last12');
   const [error,setError]=useState('');const [loading,setLoading]=useState(true);const [search,setSearch]=useState('');const [info,setInfo]=useState(false);
@@ -50,4 +50,33 @@ export default function App(){
       </div>}
     </aside></main>
   </div>
+}
+
+type Released = {scope:string;period:string;final_text:string;approved_at:string}
+function CommunityReports(){
+  const [rows,setRows]=useState<Released[]>([])
+  const [error,setError]=useState('')
+  async function load(file?:File) {
+    setError('');setRows([])
+    if(!file)return
+    try{
+      const data=JSON.parse(await file.text())
+      if(data.format!=='fieldwork-community-v1'||!Array.isArray(data.summaries)||!data.summaries.length||
+        !data.summaries.every((r:Released)=>r&&Object.keys(r).length===4&&
+          [r.scope,r.period,r.final_text,r.approved_at].every(x=>typeof x==='string'&&x.trim())&&Number.isFinite(Date.parse(r.approved_at))))throw Error()
+      setRows(data.summaries)
+    }catch{setError('Select a community summary export from Clinic view. Internal logs are not supported.')}
+  }
+  return <main className="role-page"><span className="eyebrow">FIELDWORK · COMMUNITY</span>
+    <h1>Approved summaries</h1><p>Open a community release from Clinic view. The file stays on this device. This prototype cannot authenticate the approval.</p>
+    <input type="file" aria-label="Open approved summaries" accept=".json" onChange={e=>load(e.target.files?.[0])}/>
+    {error&&<p role="alert">{error}</p>}
+    {rows.map((r,i)=><article key={i}><h2>{r.scope}</h2><p>{r.period} · Approved {date(r.approved_at)}</p><p>{r.final_text}</p></article>)}
+  </main>
+}
+
+
+export default function App(){
+  const [view,setView]=useState('aggregate');
+  return <><div className="role-strip"><label>Workspace <select value={view} onChange={e=>setView(e.target.value)}><option value="aggregate">Area-level analysis</option><option value="community">Approved community summaries</option></select></label><span>Synthetic demo. No individual records or identifiers.</span></div>{view==='community'?<CommunityReports/>:<Workspace/>}</>;
 }
