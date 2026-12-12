@@ -14,6 +14,7 @@ Empty until the challenge brief is released on the day.
 - [docs/RESEARCH_REPORT.md](docs/RESEARCH_REPORT.md): full research report with citations.
 - [docs/NEW_CALEDONIA_ANALYSIS.md](docs/NEW_CALEDONIA_ANALYSIS.md): analysis of New Caledonia's open school RHD screening data.
 - [docs/SYNTHETIC_DATA_NOTES.md](docs/SYNTHETIC_DATA_NOTES.md): first look at the hackathon synthetic dataset in [strep-a-synthetic/](strep-a-synthetic/).
+- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): the shared data model ([model/model.sql](model/model.sql)) every feature builds on, with expected counts.
 
 AI coding tools (Claude Code, Codex) should read `docs/PLAYBOOK.md` first for context.
 

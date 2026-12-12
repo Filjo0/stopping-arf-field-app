@@ -23,3 +23,7 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local DuckDB database built from model/model.sql
+*.duckdb
+*.duckdb.wal
