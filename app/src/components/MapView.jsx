@@ -7,6 +7,7 @@ import { DEFAULT_VIEW, FLAT_VIEW, MAX_PITCH, SLAB, PIN, parseRings, makeCamera, 
 
 const RINGS = Object.values(GEO).flatMap(g => parseRings(g.d)), ALL_LAND = Object.values(GEO).map(g => g.d).join('');
 const GRID5 = gridLines(5), GRID1 = gridLines(1);
+const MAINLAND = [130, -40, 3760, 3010]; // the box the national view is fitted to, in projected units
 const measure = (() => { let c; return t => { if (!c) c = document.createElement('canvas').getContext('2d'); c.font = '600 12px system-ui, -apple-system, "Segoe UI", sans-serif'; return c.measureText(t).width + 4; }; })();
 const reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FRAME_MS = 20, ease = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -66,7 +67,7 @@ export default function MapView({ level, week, unitId, zoom, filter, onSelect, o
 
   // Where the camera sits: over the whole country, or over the selected region.
   const target = useMemo(() => {
-    if (!zr) return frame(NATIONAL, W, H, { pad: [62, 26, 58, 26] });
+    if (!zr) return frame(MAINLAND, W, H, { pad: [70, 16, 96, 16] }); // Tasmania hangs below this box, inside the bottom padding
     const px = Math.min(130, W * 0.17), py = Math.min(84, H * 0.16);
     return frame(boxOf(zr.members.map(id => proj(COMM[id].lat, COMM[id].lon))), W, H, { pad: [py + PIN * 0.8, px, py, px] });
   }, [zr, W, H]);

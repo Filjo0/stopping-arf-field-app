@@ -37,10 +37,15 @@ Counts from 1 to 4 are never shown for a single community. Lists are alphabetica
 | File | What it does |
 |---|---|
 | `src/outputs.js` | Pure functions: the outputs for one place, small-count hiding, the plain-language reading |
-| `src/mapLayout.js` | Projection, zoom window, and marker and label placement without overlaps |
-| `src/components/MapView.jsx` | The map: a capsule per region, a marker per community when zoomed in |
+| `src/mapLayout.js` | Map projection, and marker and label placement without overlaps |
+| `src/camera.js` | The perspective camera for the 3D map: every point is projected into a plain SVG, so there is no WebGL |
+| `src/components/MapView.jsx` | The 3D map: a pin per region or community, all the same height. Drag to turn and tilt; buttons for turn, reset, 3D or Flat |
+| `src/components/PlaceEvidence.jsx` | "Details" for a place: the reading in words, monthly charts, accumulated evidence, outlook |
+| `src/components/Chart.jsx`, `Plane.jsx`, `pieces.jsx` | The chart, the two-channel plane and small shared parts |
+| `src/views/ProofView.jsx` | "Does it work?": two simulated truths on the plane, with a week scrubber, and all 8 scenarios |
+| `src/views/MethodsView.jsx` | "Evidence and methods": stress tests, burden and limits, data quality |
 | `src/components/OutputCard.jsx` | The output tiles for the selected place, and the network-wide burden before one is selected |
 | `src/components/StatusKey.jsx` | Count of places in each status; selecting a row highlights it on the map |
 | `src/geo/australia.json` | Outline of Australia. Natural Earth, Admin 1 - States, Provinces, 1:10m, public domain, simplified |
 
-The method, the stress tests and the limits are in [docs/FEASIBILITY.md](../docs/FEASIBILITY.md) and in the static page `surveillance/out/dashboard.html` under "How it works".
+The method, the stress tests and the limits are in [docs/FEASIBILITY.md](../docs/FEASIBILITY.md) and in the app under "How it works". The static page `surveillance/out/dashboard.html` shows the same content without React.
