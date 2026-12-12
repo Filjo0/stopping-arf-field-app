@@ -4,27 +4,36 @@
 
 ## At a glance
 
-We build a partner app for field teams doing Strep A testing in remote communities, live in about 5 hours on Saturday 12 December 2026.
+We build a Strep A surveillance dashboard for remote health services from point-of-care test data, live in about 5 hours on Saturday 12 December 2026.
 
 | Item | Detail |
 | --- | --- |
 | Event | Hack for Hearts / SToPPING ARF Hackathon, AI Disrupt Summit 2026 |
 | Where | Curtin Bentley, Library Building 105, Room 105.434A |
-| When | Teams form 10:05 · build through lunch · demos from 15:20 · awards 16:45 |
-| Challenge | Field teams test for Strep A in remote communities. "Your challenge: build the partner app to that work" (challenge video). Full brief on the day. |
+| When | Teams form 10:05 · build through lunch · hand-in by 15:00 · presentations from 15:15 · awards 16:45 |
+| Challenge | Field teams test for Strep A in remote communities. "Your challenge: build the partner app to that work" (challenge video). Make a health service able to see, trust and act on the data. Levels: Bronze, Silver, Gold. |
 | Given on the day | Synthetic dataset (no real patient data; in our repo under strep-a-synthetic/), a problem framing, AI tools |
 | Must bring | Laptop + paid AI subscription (mandatory), charger, water bottle |
 | Prizes | People's Choice (audience vote) · Judges' Choice: entrepreneurship coaching, grant help, "the app, for real" |
 | Judges | Prof Ray Mahoney (CSIRO and UQ, trial lead, also mentors in the room) · Mario D'Orazio (Chair, Heart Foundation) · Alex Jenkins (WA Data Science Innovation Hub) · Lindsey Duncan (Interfuze) |
 | Partners | Heart Foundation, UQ Poche Centre for Indigenous Health, CSIRO |
 
-**Rules:** none are published on pre-building. Prepare knowledge, sketches and tooling, but build the product on the day. Email hello@perthai.org to check whether a blank starter template is allowed.
+**Rules:** every team works in its own public GitHub repo (judges watch the commits), uses only the synthetic data, and builds tools for health services: no diagnosing or triaging patients, no scoring or ranking communities. Design as if communities own the data.
 
-**Our one-line pitch:** New Caledonia's 15-year screening programme still runs on paper forms, an Access database and a USB key. We bring mining-grade field data management to Strep A testing.
+**Our one-line pitch:** Strep A tests now take minutes, but nobody can see where the infection is, when it rises or who misses treatment. We turn the analyser's own result messages into surveillance a health service can see, trust and act on, using the data discipline acQuire brings to mining.
 
 ## The problem
 
 Untreated Strep A skin sores in remote Aboriginal and Torres Strait Islander children drive acute rheumatic fever (ARF) and rheumatic heart disease (RHD), and testing in the field is slow.
+
+**The real gap is surveillance.** What we heard from people on the ground:
+
+- **Nobody knows where the burden is.** There is no large-scale Strep A surveillance, and impetigo isn't notifiable anywhere.
+- **Results arrive late.** Lab culture takes days (up to 7 in remote areas), so patterns show up late or never.
+- **Trends are invisible.** Wet-season rises and local clusters can't be seen in time to plan outreach.
+- **Testing is hard, and patients don't come back.** Children dislike the injections and often miss follow-up, so the gaps stay hidden.
+- **Care is hard to deliver remotely.** Staff turn over fast and roads close in the wet season.
+- **Data quality is unknown.** Results typed by hand, missing treatment dates, failed tests never repeated.
 
 - **The disease chain:** Strep A infection (skin sore or sore throat) → ARF (an inflammatory reaction weeks later) → repeated ARF damages heart valves = RHD.
 - **Australia:** ARF and RHD occur almost only in First Nations communities. Remote children have the world's highest documented skin-sore rates (median prevalence about 45%).
@@ -40,50 +49,44 @@ Untreated Strep A skin sores in remote Aboriginal and Torres Strait Islander chi
 
 **Users:** field teams (Aboriginal Health Practitioners, remote area nurses, trial staff), trial coordinators, and community-controlled health services (ACCHOs). Not patients.
 
-## Recommended product: swab-pair and follow-up tracker
+## Recommended product: Strep A surveillance dashboard
 
-An offline-first field app that links each sore's Liat result to its later culture result, flags gaps and disagreements, and turns results into follow-up tasks.
+A dashboard that turns point-of-care testing into surveillance a health service can see, trust and act on. It's built from the analyser's own result messages plus the clinic's visit and treatment records.
 
-**Why this one:** no public tool covers this loop.
+**Why the analyser matters:** the cobas Liat runs the PCR itself in about 15–20 minutes and sends an HL7 result message that carries only a sample ID, never a name. That's an automatic, near real-time, de-identified feed: surveillance with no extra data entry. People still swab, consent, link the sample to the child, treat and follow up, and that's where the delays and errors come from.
 
-- RHD registers are still updated by email, phone, fax and paper recall lists.
-- REDCap research databases fail as real-time clinical tools (the Uganda experience).
-- The SToPPING ARF project page names no digital tools.
-- The closest precedent is the Flinders/Kirby remote point-of-care network (GeneXpert, not Liat). Sites that skipped creating the electronic order first got patient-ID errors.
+**Who it's for:**
 
-**Core loop:**
+- **Clinic managers and ACCHO staff:** see the pattern, read the summary, plan outreach.
+- **Nurses and Aboriginal Health Practitioners:** fix records the dashboard flags.
+- **Program coordinators:** check whether point-of-care testing is making a difference.
 
-1. **Prepare:** load the clinic or school list. Each child gets a record before testing (an "order-first" record).
-2. **Consent:** record individual or guardian consent, and community approval.
-3. **Swab:** scan a pre-printed barcode **pair** (PoC swab + culture swab) and record the lesion details using SAVAC terms.
-4. **Rapid result:** Positive / Negative / Invalid → retest once. Coded values only, with a camera read of the Liat screen.
-5. **Ship:** the culture swab goes into a courier manifest with timestamps (chain of custody).
-6. **Match:** import the analyser's HL7 messages and the lab culture results with a dry run and error report. Each pair becomes agree+, agree−, disagree, invalid or culture missing.
-7. **Act:** a follow-up worklist (positive and not yet treated, culture overdue, did not attend), a QA panel, and a community summary.
-8. **Release:** a supervisor approves the pairs, then they go to the trial dataset (export file for the demo; REDCap API later) and the clinic record. Audit log throughout.
+**Where a person says yes:** the clinic manager, or a reviewer the ACCHO nominates, approves each read-out before it's shared. A supervisor approves every corrected record. Nothing is published automatically.
+
+**Rules we build in:** a community is only ever compared with its own past, never ranked against others. Counts under 5 are hidden. Each ACCHO controls its own community's view.
 
 ## Feature plan and demo
 
-Build in this order. Stop adding features at about 14:00 and polish the demo.
+The challenge has three levels: Bronze, then Silver, then Gold. "A great Bronze beats a broken Gold." Build in this order. Stop adding features at about 14:00 and polish the demo.
 
-| # | Feature | People's Choice | Judges' Choice | Effort |
-| --- | --- | --- | --- | --- |
-| 1 | Pair-integrity dashboard: matched, disagreeing, missing, invalid, by site | High (visual) | High (trial's core question) | Medium |
-| 2 | Offline capture from a scanned swab pair, shown in airplane mode | High | High (remote reality) | Medium |
-| 3 | Culture CSV import: dry run, error report, match summary | Low | High (GIM pattern) | Low |
-| 4 | Follow-up worklist: positive not treated, culture overdue, did not attend | Medium | High (prevention link) | Low |
-| 5 | Community view owned by the ACCHO: own data, small counts hidden, strengths-based wording | Medium | High (data sovereignty) | Low |
-| 6 | QA panel: invalid rate and disagreement by site, operator, kit lot, with confidence intervals | Low | High | Medium |
-| 7 | Camera reads the Liat screen; the user confirms the value | High (wow moment) | Medium | Medium |
-| 8 | Plain-language community summary from computed numbers, reviewed before it's shared | Medium | Medium | Low |
+| Level | Feature | What it shows | Data |
+| --- | --- | --- | --- |
+| Bronze | Monthly dashboard | Tests, positives, positivity and days to treatment over time, by region or community. A map of points sized by testing volume. | gas_visits, gas_tests, gas_treatment, communities |
+| Bronze | Plain-English read-out | 3–5 sentences a clinic manager can use. Drafted by local Qwen from computed numbers only, approved by a person. | Computed summary |
+| Silver | Did point-of-care testing help? | Before vs after each community's start date, against communities that hadn't started yet: time to treatment, untreated positives, then ARF | poct_start_date, gas tables, arf_episodes |
+| Silver | Wet season and trends | Monthly counts with the wet season shaded. Count positives, not just the rate. | gas_visits, gas_tests |
+| Silver | Going quiet | Communities whose testing falls well below their own usual level, with likely reasons to check | gas_visits |
+| Silver | Data you can trust | Analyser result vs recorded result, positives with no treatment, failed tests not repeated, missing fields | gas_poct_runs, gas_tests, gas_treatment |
+| Gold | Review and fix | Staff correct a flagged record, a supervisor approves it, and the audit log keeps both (the GIM Suite pattern) | Flags from Silver |
+| Gold | Follow-up gaps | Untreated positives, open referrals and missed BPG doses as a clinic worklist | gas_treatment, gas_outcomes, prophylaxis_doses |
 
-**Demo script (3–4 minutes):**
+**Demo script (2 minutes, then 1 minute of questions; no slides):**
 
-1. **Problem (30 s):** one child, one sore. Today the culture result arrives days later and on paper. New Caledonia still runs on Access and a USB key.
-2. **Field (60 s):** airplane mode on, scan the swab pair, photograph the Liat screen, AI fills in the result, confirm, record treatment.
-3. **Back at base (60 s):** sync, import the culture CSV, show the pair dashboard flagging 2 disagreements and 3 overdue follow-ups.
-4. **Coordinator (45 s):** QA panel shows Site B with twice the invalid rate, then the community summary.
-5. **Close (30 s):** what we deliberately did not automate (diagnosis), and why. The acQuire pedigree. How it runs after the hackathon.
+1. **Problem (20 s):** testing now takes minutes, but nobody can see where Strep A is, when it rises, or who misses treatment.
+2. **Bronze (30 s):** the dashboard for one region and its approved read-out.
+3. **Silver (40 s):** one community before and after point-of-care testing, the wet season, a community going quiet, and the trust flags.
+4. **Gold (20 s):** fix a flagged record and approve it; show the audit log.
+5. **Close (10 s):** what we deliberately didn't automate (diagnosis, ranking) and who says yes.
 
 ## Where AI helps
 
@@ -213,11 +216,9 @@ The organisers' dataset (Interfuze, CC BY-NC 4.0) is in our repo under [strep-a-
 | Tests with no valid result even after a repeat | 30 |
 | Scheduled BPG doses missed | 43% (14% more given late) |
 
-**What to demo with it:**
+**Wet season:** visits rise to about 1,300 a month from January to March, against about 800 from July to September. Positivity stays flat at 42–45% all year. The wet-season burden shows up as more children seen and more positives, not a higher rate, so the dashboard must show counts as well as the rate.
 
-- **HL7 import with a dry run:** parse the analyser messages, match them to visits, and show repeats, aborted runs and unmatched messages before committing.
-- **Swab-pair review:** point-of-care result next to culture, with disagreeing pairs flagged for a person to review.
-- **Follow-up worklist:** untreated positives, open referrals and failed tests with no repeat.
+**Real-world anchors (AIHW, 2025):** 12,236 people on ARF/RHD registers; 430 new RHD diagnoses among First Nations people; only 35% of people prescribed BPG received adequate doses. Telethon Kids (June 2026): point-of-care testing found significantly more Strep A than culture, and many infections had no symptoms.
 
 **Organisers' resources:** [Prompt pack](https://hackathon.perthai.org/prompts.html) · [AIHW ARF and RHD figures](https://www.aihw.gov.au/reports/indigenous-australians/arf-rhd) · [Australian ARF and RHD guideline (Menzies)](https://www.menzies.edu.au/page/Resources/The_Australian_guideline_for_prevention_diagnosis_and_management_of_acute_rheumatic_fever_and_rheumatic_heart_disease)
 
@@ -302,11 +303,20 @@ Spend the first hour understanding the brief and data, build for about 4 hours, 
 | --- | --- |
 | 10:05–10:35 | Read the brief; talk to Prof Mahoney (questions below) |
 | 10:35–11:05 | Explore the synthetic dataset: schema, quality, the pairing key |
-| 11:05–11:15 | Lock scope: features 1–4 must ship, 5–8 are stretch |
-| 11:15–14:00 | Build (one person on capture and offline, one on import, dashboard and AI) |
+| 11:05–11:15 | Lock scope: Bronze must ship, Silver next, Gold only if both work |
+| 11:15–14:00 | Build (two on the dashboard and analysis, one on data checks and the analyser feed, one on the read-out, review screen and pitch) |
 | 14:00–14:30 | Test edge cases and run the airplane-mode demo end to end |
 | 14:30–15:20 | Polish, record a backup demo video, rehearse the 3–4 minute pitch |
 | 15:20 | Demos and judging |
+
+**Hand in before 15:00:**
+
+- [ ] Project name and one line on what it does
+- [ ] Who it's for, and what they would do with it
+- [ ] Where a person says yes: who checks or approves the output, and when
+- [ ] How we used the data: what we trusted, threw out, and would not claim
+- [ ] Public GitHub repo, pushed little and often
+- [ ] Demo link if we have one; 2-minute demo on our own laptop
 
 **Before Saturday:**
 
