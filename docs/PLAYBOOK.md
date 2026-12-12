@@ -55,11 +55,25 @@ A dashboard that turns point-of-care testing into surveillance a health service 
 
 **Why the analyser matters:** the cobas Liat runs the PCR itself in about 15–20 minutes and sends an HL7 result message that carries only a sample ID, never a name. That's an automatic, near real-time, de-identified feed: surveillance with no extra data entry. People still swab, consent, link the sample to the child, treat and follow up, and that's where the delays and errors come from.
 
-**Who it's for:**
+**Who it's for:** many users, one product. Five work in it, others receive approved outputs, and the ACCHO governs all of it. Based on Saad's user analysis ([DATA_USERS.md](DATA_USERS.md)) plus four users we added.
 
-- **Clinic managers and ACCHO staff:** see the pattern, read the summary, plan outreach.
-- **Nurses and Aboriginal Health Practitioners:** fix records the dashboard flags.
-- **Program coordinators:** check whether point-of-care testing is making a difference.
+| User | What they get | Level |
+| --- | --- | --- |
+| Clinic managers and register staff | Monthly dashboard, plain-English read-out, follow-up gaps | Bronze, Gold |
+| Nurses, Aboriginal Health Practitioners and testing staff | Flagged records to fix: untreated positives, failed tests with no repeat | Silver, Gold |
+| Research and trial coordinators | Data-trust flags, point-of-care vs culture, before/after rollout | Silver |
+| Public-health teams and programme managers | Trends, wet season, going quiet, did point-of-care testing help | Bronze, Silver |
+| Point-of-care quality coordinators (added) | Invalid and aborted runs by analyser, cartridge lot and operator | Silver |
+| Outreach and logistics planners (added) | Wet-season rise and going quiet, to plan clinics and stock cartridges and BPG | Silver |
+| Environmental health workers (added) | Sustained high-burden periods in a community, for housing, laundry and school programmes | Silver |
+| Doctors and treating clinicians | Nothing per-patient here; flags point back to the visit in the clinical record | Out of scope |
+| Government health planners, funders, ethics committees | Approved summaries only, never record-level data | Read-out |
+| Community members and families (added) | Their community's own picture, in a form the ACCHO approves | Read-out |
+| ACCHOs and community representatives | Decide which views exist and approve what is shared | Governs everything |
+
+**Information flow:** testing staff → clinic or research coordinator → programme teams → approved summaries to planners and back to the community.
+
+**Demo personas:** a clinic or ACCHO manager (Bronze dashboard and read-out) and a coordinator fixing flags (Silver and Gold).
 
 **Where a person says yes:** the clinic manager, or a reviewer the ACCHO nominates, approves each read-out before it's shared. A supervisor approves every corrected record. Nothing is published automatically.
 
