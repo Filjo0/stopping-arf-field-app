@@ -20,7 +20,7 @@ We build a Strep A surveillance dashboard for remote health services from point-
 
 **Rules:** every team works in its own public GitHub repo (judges watch the commits), uses only the synthetic data, and builds tools for health services: no diagnosing or triaging patients, no scoring or ranking communities. Design as if communities own the data.
 
-**Our one-line pitch:** Strep A tests now take minutes, but nobody can see where the infection is, when it rises or who misses treatment. We turn the analyser's own result messages into surveillance a health service can see, trust and act on, using the data discipline acQuire brings to mining.
+**One-line pitch** — StreapAhead helps remote health services distinguish a busier clinic from a possible change in Strep A, plan supplies and decide what to share.
 
 ## The problem
 
@@ -94,13 +94,7 @@ The challenge has three levels: Bronze, then Silver, then Gold. "A great Bronze 
 | Gold | Review and fix | Staff correct a flagged record, a supervisor approves it, and the audit log keeps both (the GIM Suite pattern) | Flags from Silver |
 | Gold | Follow-up gaps | Untreated positives, open referrals and missed BPG doses as a clinic worklist | gas_treatment, gas_outcomes, prophylaxis_doses |
 
-**Demo script (2 minutes, then 1 minute of questions; no slides):**
-
-1. **Problem (20 s):** testing now takes minutes, but nobody can see where Strep A is, when it rises, or who misses treatment.
-2. **Bronze (30 s):** the dashboard for one region and its approved read-out.
-3. **Silver (40 s):** one community before and after point-of-care testing, the wet season, a community going quiet, and the trust flags.
-4. **Gold (20 s):** fix a flagged record and approve it; show the audit log.
-5. **Close (10 s):** what we deliberately didn't automate (diagnosis, ranking) and who says yes.
+**Live demonstration** — Use the [two-minute pitch](PITCH.md) with the six-step tour, followed by a minute of questions. See the [tab guide](TAB_GUIDE.md) for controls, example figures and interpretation.
 
 ## Where AI helps
 

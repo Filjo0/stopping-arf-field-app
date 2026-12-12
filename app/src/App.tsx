@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import {Compare,Share,focusSection,params,remember,tour} from './Flow';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Database, HeartPulse, Info, Layers3, LoaderCircle, MapPin, Search, ShieldCheck, SlidersHorizontal, TestTubeDiagonal, UsersRound, X } from 'lucide-react';
 import AustraliaMap,{ type MapGeometry } from './Map';
 import Trend from './Trend';
@@ -21,10 +22,15 @@ function AreaStats({s}:{s:Stats}) { return <section className="area-stats"><div 
 declare const __SEASON__: {volume_index_tropical:number[], positivity:{p:number}, communities_north:number}
 function SeasonalFinding(){
   const {volume_index_tropical:v,positivity,communities_north}=__SEASON__
-  return <section className="season-finding">
+  return <section className="season-finding" id="season">
     <span className="eyebrow">Seasonal planning · {communities_north} tropical communities</span>
     <h3>Estimated February testing volume was {(v[1]/v[7]).toFixed(1)}× August’s</h3>
     <p>Across the synthetic network, we found no clear seasonal change in positivity (p = {positivity.p}). Check staffing and supplies before peak demand. Review positivity separately when tests rise.</p>
+    <div className="quick">
+      <button onClick={()=>{document.getElementById('prepare')?.click();focusSection('supply')}}>Review supplies</button>
+      <button onClick={()=>{document.getElementById('seasonal')?.click();focusSection('trend')}}>Explore seasonal trends</button>
+      <a href="#warning" onClick={()=>remember({warning:'view=methods&section=burden'})}>View evidence</a>
+    </div>
     <details><summary>See monthly demand and climate limits</summary>
       <p>Modelled tropical testing volume relative to the annual average</p>
       {v.map((n,i)=><div className="season-bar" key={i}><span>{'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[i]}</span><div><i style={{width:100*n/Math.max(...v)+'%'}}/></div><b>{n.toFixed(2)}×</b></div>)}
@@ -32,16 +38,30 @@ function SeasonalFinding(){
     </details>
   </section>
 }
-function Workspace(){
+function Workspace({jump}:{jump:string}){
+  const q=params()
+  const unit=q.get('unit')||''
+  const period0=q.get('period')||''
+  const [ready,setReady]=useState(false)
   const [boot,setBoot]=useState<Bootstrap|null>(null);const [geometry,setGeometry]=useState<MapGeometry|null>(null);
-  const [summary,setSummary]=useState<Summary|null>(null);const [state,setState]=useState('');const [community,setCommunity]=useState('');const [period,setPeriod]=useState('last12');
+  const [summary,setSummary]=useState<Summary|null>(null);const [state,setState]=useState('');const [community,setCommunity]=useState('');const [period,setPeriod]=useState(/^(last12|last3|all|202[345]-(0[1-9]|1[012]))$/.test(period0)&&(!period0.startsWith('2')||period0<='2025-10')?period0:'last12');
   const [error,setError]=useState('');const [loading,setLoading]=useState(true);const [search,setSearch]=useState('');const [info,setInfo]=useState(false);
   const panel=useRef<HTMLElement>(null);
-  useEffect(()=>{Promise.all([api<Bootstrap>('bootstrap'),api<MapGeometry>('geometry')]).then(([b,g])=>{setBoot(b);setGeometry(g)}).catch(e=>{setError(e.message);setLoading(false)})},[]);
-  useEffect(()=>{const c=new AbortController();setLoading(true);setError('');const p=new URLSearchParams({state,community,period});api<Summary>(`summary?${p}`,c.signal).then(s=>{setSummary(s);setLoading(false)}).catch(e=>{if(e.name!=='AbortError'){setError(e.message);setLoading(false)}});return()=>c.abort()},[state,community,period]);
+  useEffect(()=>{Promise.all([api<Bootstrap>('bootstrap'),api<MapGeometry>('geometry')]).then(([b,g])=>{setBoot(b);setGeometry(g)
+    const c=b.communities.find(c=>c.community_id===unit)
+    setState(c?.state||(!unit&&b.states.some(s=>s.id===q.get('state'))?q.get('state')!:''))
+    setCommunity(c?.community_id||'');setReady(true)}).catch(e=>{setError(e.message);setLoading(false)})},[]);
+  useEffect(()=>{if(!ready)return
+    remember({state,period})
+    const c=new AbortController();setLoading(true);setError('');const p=new URLSearchParams({state,community,period});api<Summary>(`summary?${p}`,c.signal).then(s=>{setSummary(s);setLoading(false)}).catch(e=>{if(e.name!=='AbortError'){setError(e.message);setLoading(false)}});return()=>c.abort()},[state,community,period,ready]);
   useEffect(()=>{panel.current?.scrollTo({top:0,behavior:'smooth'})},[state,community]);
-  function chooseState(id:string){setState(id);setCommunity('');setSearch('')}
-  function chooseCommunity(id:string){const c=boot?.communities.find(x=>x.community_id===id);if(!c)return;setState(c.state);setCommunity(id);setSearch('')}
+  useEffect(()=>{if(summary&&jump)focusSection(jump)},[summary,jump])
+  function selectArea(id:string){
+    const c=boot?.communities.find(x=>x.community_id===id)
+    remember({unit:id,clinic:c?.in_gas_trial==='Yes'?id:'',warning:'',tab:'clinic',from:'',to:'',intervention:'',outcome:'',window:'',start:'',mode:''})
+  }
+  function chooseState(id:string){selectArea('');setState(id);setCommunity('');setSearch('')}
+  function chooseCommunity(id:string){const c=boot?.communities.find(x=>x.community_id===id);if(!c)return;selectArea(id);setState(c.state);setCommunity(id);setSearch('')}
   const searched=boot?.communities.filter(c=>c.community_name.toLowerCase().includes(search.toLowerCase())||c.community_id.toLowerCase().includes(search.toLowerCase())).slice(0,7)||[];
   const communityData=boot?.communities.find(c=>c.community_id===community);
   const isCovered=!state||boot?.states.find(s=>s.id===state)?.hasData;
@@ -55,6 +75,10 @@ function Workspace(){
       <div className="panel-heading"><div><span className="eyebrow">{community?'COMMUNITY SNAPSHOT':state?'STATE SNAPSHOT':'NETWORK SNAPSHOT'}</span><h2>{community?summary.title:state?summary.title:'The whole picture.'}</h2><p>{community?communityData?.clinic_name:isCovered?`${summary.communityCount} synthetic communities · recorded activity`:'This dataset does not include records for this state.'}</p></div><span className="section-icon">{community?<MapPin size={20}/>:<Activity size={20}/>}</span></div>
       {!isCovered?<Empty title="No dataset coverage">The boundary is shown for context. No records here does not mean no disease. Choose WA, NT, QLD, SA, or NSW.</Empty>:<>
       <div className="metric-row"><div><span>Tests recorded</span><strong>{displayCount(summary.counts.tests)}</strong><small>Across the selected period</small></div><div><span>Positive results</span><strong>{displayCount(summary.counts.positives)}</strong><small>{summary.counts.positivitySuppressed?'Small-count rate hidden':summary.counts.positivity!==null?`${summary.counts.positivity}% of valid tests`:'No valid tests'}</small></div><div><span>Follow-ups open</span><strong>{displayCount(summary.counts.followupOpen)}</strong><small>Among referred visits</small></div></div>
+      {communityData&&<div className="area-links">{communityData.in_gas_trial==='Yes'?<div className="quick"><a href="#clinic" onClick={()=>remember({clinic:community,tab:'clinic'})}>View clinic report →</a>
+        <a href="#warning" onClick={()=>remember({warning:'unit='+community})}>Investigate signal →</a></div>:<p>Register data only. This community has no testing dashboard. Clinic &amp; impact opens the regional example.</p>}</div>}
+      <details className="why"><summary>Why am I seeing this?</summary><p>These totals count recorded tests for this selection. Positivity uses only valid results. Open follow-ups are referrals without recorded completion. The map ends on 31 October 2025. Clinic reports use a separate period through 15 December. The seasonal model uses the full network history.</p></details>
+      <Compare key={state+community+period} data={summary}/>
       {!state&&!community&&<SeasonalFinding/>}
       <Planning key={`${state}/${community}`} state={state} community={community}/>
       <Trend data={summary} onMonth={setPeriod}/><Pathway s={summary.counts}/><AreaStats s={summary.counts}/>
@@ -68,8 +92,8 @@ function Workspace(){
 }
 
 type Released = {scope:string;period:string;final_text:string;approved_at:string}
-function CommunityReports(){
-  const [rows,setRows]=useState<Released[]>([])
+function CommunityReports({report}:{report:Released|null}){
+  const [rows,setRows]=useState<Released[]>(report?[report]:[])
   const [error,setError]=useState('')
   async function load(file?:File) {
     setError('');setRows([])
@@ -84,9 +108,11 @@ function CommunityReports(){
   }
   return <main className="role-page"><span className="eyebrow">StreapAhead · Community</span>
     <h1>Approved summaries</h1><p>Open a community release from Clinic view. The file stays on this device. This prototype cannot authenticate the approval.</p>
-    <input type="file" aria-label="Open approved summaries" accept=".json" onChange={e=>load(e.target.files?.[0])}/>
+    <div className="quick"><a href="#clinic" onClick={()=>remember({tab:'clinic'})}>Back to Clinic view</a>{report&&<button onClick={()=>{setRows([report]);setError('')}}>Show latest preview</button>}</div>
+    <p>To create a release, choose Community summary in Clinic view, check the text, approve it and select Preview community summary. You can also open an exported summary below.</p>
+    <input type="file"  aria-label="Open approved summaries" accept=".json" onChange={e=>load(e.target.files?.[0])}/>
     {error&&<p role="alert">{error}</p>}
-    {rows.map((r,i)=><article key={i}><h2>{r.scope}</h2><p>{r.period} · Approved {date(r.approved_at)}</p><p>{r.final_text}</p></article>)}
+    {rows.map((r,i)=><article key={i}><strong>Approved text · Synthetic demo</strong><h2>{r.scope}</h2><p>{r.period} · Approved {date(r.approved_at)}</p><p>{r.final_text}</p></article>)}
   </main>
 }
 
@@ -101,26 +127,84 @@ function currentSection(){
 }
 export default function App(){
   const [view,setView]=useState(currentSection)
-  const [opened,setOpened]=useState(()=>new Set([view]))
+  const [step,setStep]=useState(-1)
+  const [serial,setSerial]=useState(0)
+  const [report,setReport]=useState<Released|null>(null)
+  const [mapKey,setMapKey]=useState(0)
+  const [requested,setRequested]=useState('')
+  const frame=useRef<HTMLIFrameElement>(null)
+  const nav=useRef<HTMLElement>(null)
   useEffect(()=>{
+    const size=new ResizeObserver(()=>document.documentElement.style.setProperty('--nav-height',nav.current!.offsetHeight+'px'))
+    size.observe(nav.current!)
     function switchSection(){
-      const next=currentSection()
-      setView(next)
-      setOpened(previous=>new Set([...previous,next]))
-      window.scrollTo(0,0)
+      setView(currentSection());setSerial(v=>v+1);window.scrollTo(0,0)
     }
-    window.addEventListener('hashchange',switchSection)
-    return ()=>window.removeEventListener('hashchange',switchSection)
+    function sync(event:MessageEvent){
+      if(event.origin!==location.origin || event.source!==frame.current?.contentWindow)return
+      const d=event.data
+      if(d?.type==='clinic-view'){
+        if(d.tab==='clinic')setReport(null)
+        remember({clinic:d.scope,tab:d.tab,range:d.period,dg:d.dg,cohort:d.cohort||''})
+        if(d.unit && d.unit!==params().get('unit')){
+          remember({unit:d.unit,warning:'',intervention:'',outcome:'',start:'',mode:'',window:'',from:'',to:''})
+          setMapKey(k=>k+1)
+        }
+      }
+      if(d?.type==='warning-unit'&&d.unit&&d.unit!==params().get('unit')){
+        remember({unit:d.unit,clinic:d.unit,warning:'',tab:'clinic',intervention:'',outcome:'',start:'',mode:'',window:'',from:'',to:''});setMapKey(k=>k+1)
+      }
+      if(d?.type==='release' && typeof d.report?.final_text==='string'){
+        setReport(d.report);setStep(-1);location.hash='community'
+      }
+      if(d?.type==='warning-link'){remember({warning:d.page||''});location.hash='warning'}
+    }
+    window.addEventListener('message',sync);window.addEventListener('hashchange',switchSection)
+    return ()=>{size.disconnect();window.removeEventListener('hashchange',switchSection);window.removeEventListener('message',sync)}
   },[])
+  function guide(i:number){
+    if(i<0||i>=tour.length){setStep(-1);return}
+    const [,,,page,action]=tour[i]
+    setStep(i);setRequested(action)
+    if(page==='aggregate'){
+      remember({state:'',unit:'',period:'',mode:action==='supply'?'prepare':'evaluate',from:'',to:'',intervention:'',outcome:'',window:'',start:''})
+      setMapKey(v=>v+1)
+    }
+    if(page==='clinic')remember({warning:'',clinic:'R01',tab:action==='impact'?'impact':'clinic',range:'3m',dg:'all',cohort:'2023-09',unit:'R01'})
+    if(page==='warning')remember({warning:action})
+    if(currentSection()===page)setSerial(v=>v+1)
+    else location.hash=page
+  }
+  // Keep an open frame stable while its own filters change.
+  const source=useMemo(()=>{
+    const q=params()
+    if(view==='warning')return './early-warning.html#'+(q.get('warning')||new URLSearchParams({unit:q.get('unit')||''}).toString())
+    const f=new URLSearchParams()
+    for(const k of ['clinic','tab','range','dg','cohort'])if(q.get(k))f.set(k,q.get(k)!)
+    if(step>=0&&requested==='review')f.set('review','1')
+    return './clinic.html?'+f
+  },[view,serial])
   return <>
-    <nav className="workspaces" aria-label="Workspaces">
-      <strong>StreapAhead</strong>
-      {sections.map(([id,name])=><a key={id} href={'#'+id} aria-current={id===view?'page':undefined}>{name}</a>)}
-      <span>Synthetic data only</span>
-    </nav>
-    <div hidden={view!=='aggregate'}><Workspace/></div>
-    {opened.has('clinic')&&<iframe hidden={view!=='clinic'} className="workspace-frame" title="Clinic reporting and intervention impact" src="./clinic.html"/>}
-    {opened.has('warning')&&<iframe hidden={view!=='warning'} className="workspace-frame" title="Early warning map" src="./early-warning.html"/>}
-    {view==='community'&&<CommunityReports/>}
+    <header className="flow-head" ref={nav}>
+      <nav className="workspaces" aria-label="Workspaces">
+        <strong>StreapAhead</strong>
+        {sections.map(([id,name])=><a key={id} href={'#'+id} onClick={()=>setStep(-1)} aria-current={id===view?'page':undefined}>{name}</a>)}
+        <div className="tools">
+          <button onClick={()=>guide(0)}>Start guided demo</button>
+          <Share key={view}/>
+          <a className="tab-help" href="https://github.com/Filjo0/stopping-arf-field-app/blob/main/docs/TAB_GUIDE.md" target="_blank" rel="noreferrer">Tab guide ↗</a>
+          <button onClick={()=>(history.replaceState(null,'',location.pathname),location.reload())}>Reset view</button>
+        </div>
+      </nav>
+      {step>=0&&<section className="guide" aria-live="polite">
+        <div><strong>{step+1} / {tour.length} · {tour[step][1]}</strong> {tour[step][2]}</div>
+        <div className="quick"><button disabled={!step} onClick={()=>guide(step-1)}>Back</button>
+          <button className="strong" onClick={()=>guide(step+1)}>{step===tour.length-1?'Finish':'Next →'}</button>
+          <button onClick={()=>setStep(-1)}>Exit</button></div>
+      </section>}
+    </header>
+    <div hidden={view!=='aggregate'}><Workspace key={mapKey} jump={step>=0?requested:''}/></div>
+    {(view==='clinic'||view==='warning')&&<iframe key={view+serial} ref={frame} className="workspace-frame" title={view==='clinic'?'Clinic reporting and intervention impact':'Early warning map'} src={source}/>}
+    {view==='community'&&<CommunityReports report={report}/>}
   </>
 }

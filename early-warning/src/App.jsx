@@ -73,6 +73,11 @@ export default function App() {
     if (COMM[id]) { setLevel('communities'); setZoom(COMM[id].region); } else { setLevel('regions'); setZoom(null); }
     setUnitId(id);
   };
+  useEffect(()=>{
+    if(view==='map' && window.parent!==window && location.protocol!=='file:'){
+      window.parent.postMessage({type:'warning-unit',unit:unitId||'all'},location.origin)
+    }
+  },[unitId,view])
   const switchLevel = v => { if (v === level) return; setLevel(v); setUnitId(null); setZoom(null); setFilter(null); };
   const play = () => { if (playing) return setPlaying(false); if (week >= LAST_WEEK) setWeek(0); setPlaying(true); };
   const go = v => { setPlaying(false); setView(v); window.scrollTo(0, 0); };
@@ -89,7 +94,8 @@ export default function App() {
             </div>
             <div className="row tags">
               <span className="tag sim">Synthetic data</span><span className="tag">Decision support, not diagnosis</span><span className="tag">Data to {fmtDate(META.data.to)}</span>
-              {view === 'map' && <button className="ghost" type="button" onClick={() => go('proof')}>How it works</button>}
+              {view === 'map' && <button className="ghost" type="button" onClick={() => go('proof')}>How it works</button>
+              }{view === 'map' && <button className="ghost" type="button" onClick={() => go('methods')}>Evidence and methods</button>}
               <button className="ghost" type="button" onClick={() => setTheme(shownTheme === 'dark' ? 'light' : 'dark')}>{shownTheme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
             </div>
           </div>

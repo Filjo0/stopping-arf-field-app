@@ -4,6 +4,10 @@ Strep A surveillance and care-pathway dashboard for community-controlled health 
 
 ## Start here
 
+[Two-minute presentation and judge questions](docs/PITCH.md) · [Guide to every tab](docs/TAB_GUIDE.md)
+
+Choose **Start guided demo** for a six-step tour. **Share this view** copies area filters and the current workspace. A report draft stays in its browser tab. The public test closes on 13 December 2026 at 2:59 pm Perth time.
+
 **[Open the 24-hour public demo](https://filjo0.github.io/stopping-arf-field-app/)** · [Clinic & impact](https://filjo0.github.io/stopping-arf-field-app/#clinic) · [Early warning](https://filjo0.github.io/stopping-arf-field-app/#warning)
 
 Under Explore & plan, expand **See monthly demand and climate limits**. Across 24 synthetic tropical communities the model estimates 2.3 times as many tests in February as in August. The network shows no detectable seasonal change in positivity (p = 0.901). The data have no weather measurements. Use this pattern to discuss staffing and supplies, without attributing changes to rainfall.
