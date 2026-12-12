@@ -362,7 +362,7 @@ function renderClinic() {
     tile(n(M.valid), 'Tests with a valid result', `${n(M.pos)} positive`),
     tile(share(M.pos, M.valid), 'Positivity', `${n(M.pos)} of ${n(M.valid)} valid tests`),
     tile(M.medDays == null ? '–' : num1(M.medDays) + (M.medDays === 1 ? ' day' : ' days'), 'Median time, visit to treatment',
-      `${share(M.sameDay, M.treated)} of treated positive visits treated the same day`)));
+      `${share(M.sameDay, M.pos)} of positive visits treated the same day`)));
 
   // care pathway (branching, not a funnel)
   const bar = (v, of, color) => el('span', { style: `display:inline-block;height:10px;border-radius:2px;background:${color};width:${of ? (hidden(v) ? 4 : Math.max(2, Math.round(160 * v / of))) : 0}px;vertical-align:middle;margin-right:8px` });
@@ -388,7 +388,7 @@ function renderClinic() {
     el('table', {}, el('tr', {}, el('td', { text: 'Point-of-care result (median)' }), el('td', { class: 'n', text: M.hPoct == null ? '–' : num1(M.hPoct) + ' h' })),
       el('tr', {}, el('td', { text: 'Lab culture result (median)' }), el('td', { class: 'n', text: M.hCult == null ? '–' : num1(M.hCult) + ' h' })),
       el('tr', {}, el('td', { text: 'Visit to treatment, treated positives (median)' }), el('td', { class: 'n', text: M.medDays == null ? '–' : num1(M.medDays) + ' d' })),
-      el('tr', {}, el('td', { text: 'Treated the same day' }), el('td', { class: 'n', text: share(M.sameDay, M.treated) }))));
+      el('tr', {}, el('td', { text: 'Positive visits treated the same day' }), el('td', { class: 'n', text: share(M.sameDay, M.pos) }))));
   const comm = cstate.scope.startsWith('c:') ? CV.communities[+cstate.scope.slice(2)] : null;
   if (comm) speed.append(el('p', { class: 'sub', style: 'margin-top:8px', text: comm.poct_start ? `Point-of-care testing started here on ${fmtDate(comm.poct_start)}.` : 'Point-of-care testing has not started here; results come from lab culture.' }));
   root.append(el('div', { class: 'grid2', style: 'grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)' }, path, speed));
@@ -406,12 +406,12 @@ function renderClinic() {
   chart(c2, { labels, title: 'Positivity', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
     { name: 'Positivity', type: 'line', color: '#7956B8', values: per.map(x => x.valid >= (cstate.hide ? 5 : 1) ? x.pos / x.valid : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
   chart(c3, { labels, title: 'Same-day treatment', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
-    { name: 'Treated the same day (of treated positives)', type: 'line', color: '#168678', values: per.map(x => x.treated >= (cstate.hide ? 5 : 1) ? x.sameDay / x.treated : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
+    { name: 'Positive visits treated the same day', type: 'line', color: '#168678', values: per.map(x => x.pos >= (cstate.hide ? 5 : 1) ? x.sameDay / x.pos : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
   const wetNote = wet.some(Boolean) ? 'Wet season months: November to April.' : '';
   root.append(el('div', { class: 'card' }, el('h2', { text: 'Over time' }),
     el('p', { class: 'sub', text: `Monthly, ${fmtMonth(CV.months[tFrom])} to ${fmtMonth(CV.months[tTo])}. ${wetNote} ${partialIdx >= tFrom && partialIdx <= tTo ? '* partial month.' : ''} Gaps mean fewer than 5 tests that month.` }),
     el('div', { class: 'charts3' }, el('div', {}, el('h3', { text: 'Valid tests and positives' }), c1), el('div', {}, el('h3', { text: 'Positivity' }), c2),
-      el('div', {}, el('h3', { text: 'Time to treatment: treated the same day' }), c3))));
+      el('div', {}, el('h3', { text: 'Time to treatment: positives treated the same day' }), c3))));
 
   // read-out, review and approval
   const text = readout(M, P0);
@@ -567,7 +567,7 @@ function renderImpact() {
   root.append(el('div', { class: 'card' }, el('h3', { text: 'How to read this' }), el('ul', {},
     el('li', { text: 'This is an exploratory comparison on synthetic data. It shows an association, not proof that rapid testing caused the change.' }),
     el('li', { text: `Small groups: ${R0.pos + R1.pos} positive visits in the rollout communities across both periods. One cohort and one season; other cohorts can be checked with the picker above.` }),
-    el('li', { text: 'Denominator: all positive visits, so a positive with no treatment recorded counts as not treated the same day. (The Clinic view tile uses treated positives only.)' }),
+    el('li', { text: 'Denominator: all positive visits, so a positive with no treatment recorded counts as not treated the same day. The Clinic view uses the same definition, matching the organisers’ starter prompt.' }),
     el('li', { text: 'Communities that never started point-of-care testing are left out of the comparison group, because they may differ in other ways.' }),
     el('li', { text: 'Never used to score or rank communities; groups are compared over the same calendar months.' }))));
   renderImpactExtras(root);
