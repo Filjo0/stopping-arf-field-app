@@ -11,7 +11,19 @@ open surveillance/out/dashboard.html          # self-contained, works offline
 .venv/bin/python -m pytest surveillance/tests
 ```
 
-The dashboard opens a tab directly from the URL: `dashboard.html#scenario:testing_surge`, `#evaluation`, `#burden`, `#quality`, `#situation:regions`.
+The dashboard has three views, each with a URL so a presenter can jump straight to it:
+
+| URL | View |
+|---|---|
+| `dashboard.html#situation` | This week: the map of Australia with this week's statuses, and the verdict for the place selected |
+| `dashboard.html#proof` | Does it work? The same place under two scenarios side by side, with three headline figures |
+| `dashboard.html#methods` | Evidence and methods: `#methods:evaluation`, `#methods:burden`, `#methods:quality` |
+
+Options follow the view, separated by colons, in any order. This week: `regions`, `unit=C013` (open a community or region), `zoom=R04` (zoom the map to a region), `week=30`, `filter=3` (highlight one status), `list` (the list in place of the map), `evidence` (open the evidence for the selected unit), `counts` (show counts under 5). Does it work: `community` (the single-community example), `explore` and `scenario=outbreak_more` (the one-at-a-time scenario explorer). Any view: `theme=light` or `theme=dark`. Example: `dashboard.html#situation:unit=C013:evidence:theme=light`. Earlier links still open: `#scenario:testing_surge`, `#evaluation`, `#burden`, `#quality`, `#situation:regions`.
+
+## Map
+
+The outline of Australia and its state and territory borders is embedded in `dashboard_template.html`, so the page needs no network. Source: Natural Earth, Admin 1 - States, Provinces, 1:10m ([naturalearthdata.com](https://www.naturalearthdata.com/)), which is in the public domain. It was cut down to the Australian features, simplified to a tolerance of 0.006 degrees and projected (equirectangular, longitude scaled by the cosine of 26°S); it adds about 29 KB. Community and region locations come from the synthetic dataset: they are approximate and invented, and the map says so. No real place names are drawn.
 
 ## Layout
 

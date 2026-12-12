@@ -4,120 +4,335 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Strep A surveillance and early warning</title>
+<script>
+// Colour scheme: follows the OS unless the URL hash or the header button forces one. Set before first paint.
+(function () {
+  var m = /theme=(light|dark)/.exec(location.hash);
+  document.documentElement.dataset.theme = m ? m[1] : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();
+</script>
 <style>
 :root {
   color-scheme: light;
   --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
-  --border: rgba(11,11,11,0.10); --wash: rgba(11,11,11,0.04);
-  --obs: #257de0; --exp: #666666; --band: rgba(37,125,224,0.10); --alt: #f47230;
+  --border: rgba(11,11,11,0.10); --wash: rgba(11,11,11,0.04); --wash2: rgba(11,11,11,0.07);
+  --obs: #257de0; --exp: #666666; --band: rgba(37,125,224,0.10); --alt: #f47230; --focus: #257de0;
   --st-normal: #0aac23; --st-testing: #5f7d95; --st-insufficient: #8d8d8d; --st-increasing: #fbb315; --st-outbreak: #dc3c3d;
+  --sea: #f2f4f7; --land: #dadee4; --ring: #ffffff; --halo: #f2f4f7; --grat: rgba(11,11,11,0.07);
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.05);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747;
-    --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05);
-    --obs: #338ced; --exp: #9c9c9c; --band: rgba(51,140,237,0.14); --alt: #e76624;
-    --st-testing: #7f9bb1; --st-insufficient: #7a7a7a;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747;
+  --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05); --wash2: rgba(255,255,255,0.09);
+  --obs: #338ced; --exp: #9c9c9c; --band: rgba(51,140,237,0.14); --alt: #e76624; --focus: #6aabf1;
+  --st-testing: #7f9bb1; --st-insufficient: #7a7a7a;
+  --sea: #111315; --land: #2d3034; --ring: #191919; --halo: #111315; --grat: rgba(255,255,255,0.07);
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.25);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; position: sticky; top: 0; z-index: 5; }
-h1 { font-size: 18px; margin: 0; font-weight: 650; }
-h2 { font-size: 15px; margin: 0 0 8px; font-weight: 650; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: .01em; }
+h2 { font-size: 16px; margin: 0 0 8px; font-weight: 650; }
 h3 { font-size: 13px; margin: 0 0 4px; font-weight: 650; }
 p { margin: 0 0 8px; }
 .sub { color: var(--ink2); font-size: 12.5px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.hide { display: none !important; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tag { border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
 .tag.sim { border-color: var(--st-outbreak); color: var(--ink); font-weight: 600; }
-nav { display: flex; gap: 2px; margin-top: 10px; flex-wrap: wrap; }
-nav button { border: 0; background: none; color: var(--ink2); padding: 6px 12px; font: inherit; border-radius: 6px; cursor: pointer; }
-nav button[aria-selected="true"] { background: var(--wash); color: var(--ink); font-weight: 600; }
-main { padding: 16px 20px 40px; max-width: 1280px; margin: 0 auto; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+
+/* ---------- header ---------- */
+header { background: var(--surface); border-bottom: 1px solid var(--border); }
+.hin { max-width: 1320px; margin: 0 auto; padding: 12px 20px 12px; }
+.lead { font-size: 17.5px; line-height: 1.35; font-weight: 500; margin: 10px 0 2px; letter-spacing: -.005em; }
+.lead b { font-weight: 700; }
+.ghost { border: 1px solid var(--border); background: none; border-radius: 4px; padding: 1px 8px; font-size: 11.5px; color: var(--ink2); cursor: pointer; }
+.ghost:hover { background: var(--wash); color: var(--ink); }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav button { border: 0; background: none; color: var(--ink2); padding: 6px 14px; font-size: 14px; cursor: pointer; border-radius: 999px; }
+nav button:hover { color: var(--ink); background: var(--wash); }
+nav button[aria-selected="true"] { color: var(--surface); background: var(--ink); font-weight: 600; }
+main { padding: 14px 20px 48px; max-width: 1320px; margin: 0 auto; }
+
+/* ---------- shared pieces ---------- */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
 .controls { margin-bottom: 12px; }
 .controls label { color: var(--ink2); font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.seg button { border: 0; background: var(--surface); color: var(--ink2); padding: 5px 10px; font: inherit; cursor: pointer; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--surface); flex: none; }
+.seg button { border: 0; background: none; color: var(--ink2); padding: 5px 11px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button:hover { background: var(--wash); }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
-input[type=range] { width: 260px; }
-.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.tile[aria-pressed="true"] { outline: 2px solid var(--ink); }
-.tile .num { font-size: 26px; font-weight: 650; line-height: 1.1; }
+input[type=range] { width: 240px; accent-color: var(--obs); }
+input[type=checkbox] { accent-color: var(--obs); }
 .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
-.ico { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; flex: none; }
-.ico.s3 { color: #0b0b0b; }
-.grid2 { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 12px; align-items: start; }
-.list { max-height: 78vh; overflow: auto; padding: 6px; }
-.list h3 { padding: 8px 8px 2px; color: var(--ink2); font-weight: 600; }
-.unit { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 6px 8px; border-radius: 6px; cursor: pointer; text-align: left; }
-.unit:hover { background: var(--wash); }
-.unit[aria-current="true"] { background: var(--wash); font-weight: 600; }
-.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.answers .q { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
-.answers .q.wide { grid-column: 1 / -1; }
-.q .k { color: var(--ink2); font-size: 12px; margin-bottom: 2px; }
-.q ul { margin: 4px 0 0; padding-left: 18px; }
-.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.charts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.viz { position: relative; }
-.viz svg { display: block; width: 100%; height: auto; overflow: visible; }
-.viz text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
-.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); margin: 2px 0 4px; }
-.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.legend i.ln { height: 2px; vertical-align: 3px; }
-.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; white-space: nowrap; z-index: 3; }
+.gl { flex: none; overflow: visible; display: block; }
+.legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); margin: 2px 0 4px; }
+.legend > span { display: inline-flex; align-items: center; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; }
+.legend i.ln { height: 2px; }
+.legend i.k0 { height: 4px; }
+.legend i.k2 { background: none !important; box-shadow: inset 0 0 0 1.5px var(--st-insufficient); }
+.legend .gl { margin-right: 5px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; white-space: nowrap; z-index: 6; }
 .tip b { font-weight: 650; }
 .tip .h { color: var(--ink2); margin-bottom: 2px; }
 details { margin-top: 4px; }
 details summary { color: var(--ink2); font-size: 12px; cursor: pointer; }
 table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
-th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
-th { color: var(--ink2); font-weight: 600; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink2); font-weight: 600; vertical-align: bottom; }
+tr:last-child td { border-bottom: 0; }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .scroll { overflow-x: auto; }
-.stat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.viz { position: relative; }
+.viz svg { display: block; width: 100%; height: auto; overflow: visible; }
+.viz text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.viz text.flag { fill: var(--ink); font-weight: 650; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.charts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.stat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .stat .card { margin: 0; }
 .stat .v { font-size: 24px; font-weight: 650; }
-.strip { display: flex; gap: 2px; margin: 4px 0; }
-.strip span { flex: 1; height: 18px; border-radius: 2px; }
 .note { border-left: 3px solid var(--axis); padding: 4px 10px; color: var(--ink2); font-size: 12.5px; margin: 8px 0; }
-.hide { display: none; }
-@media (max-width: 900px) { .grid2, .charts, .charts3, .answers { grid-template-columns: minmax(0, 1fr); } .tiles, .stat { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.link { border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 2px; cursor: pointer; }
+.link:hover { text-decoration-color: var(--ink); }
+
+/* ---------- This week: map + verdict ---------- */
+.sit { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr); gap: 14px; align-items: start; }
+.sit .card { margin-bottom: 0; }
+.side { display: grid; gap: 14px; }
+.mapcard { padding: 12px 14px 14px; }
+.mapcard h2 { font-size: 14.5px; margin: 0 4px 9px; }
+.mapbox { position: relative; height: clamp(400px, calc(100vh - 236px), 640px); background: var(--sea); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+#base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#base .grat { fill: none; stroke: var(--grat); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity .3s; }
+.mapbox.zoomed #base .grat { opacity: 1; }
+#base path.land { fill: var(--land); stroke: var(--sea); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.stlab { position: absolute; transform: translate(-50%, -50%); font-size: 11px; font-weight: 650; letter-spacing: .1em; color: var(--ink2); opacity: .75; pointer-events: none; user-select: none; }
+.mk, .pod { position: absolute; transform: translate(-50%, -50%); border: 0; padding: 0; margin: 0; cursor: pointer; color: var(--ink); z-index: 1; }
+.mk { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: none; }
+.mk .gl { transition: transform .12s; }
+.mk:hover .gl, .mk:focus-visible .gl { transform: scale(1.14); }
+.mk.sel::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--ink); background: var(--wash2); }
+.mk.sel .gl { position: relative; }
+.mk.sel .ml.r { padding-left: 13px; } .mk.sel .ml.l { padding-right: 13px; } .mk.sel .ml.t { padding-bottom: 9px; } .mk.sel .ml.b { padding-top: 9px; }
+.pod { height: 26px; padding: 0 7px; display: flex; align-items: center; gap: 3px; border-radius: 13px; background: var(--surface); box-shadow: 0 0 0 1px var(--border), 0 1px 3px rgba(0,0,0,.16); }
+.pod:hover, .pod:focus-visible { box-shadow: 0 0 0 1.5px var(--ink2), 0 2px 6px rgba(0,0,0,.2); }
+.pod.sel { box-shadow: 0 0 0 2px var(--ink), 0 1px 3px rgba(0,0,0,.16); }
+.pod .gl.dim, .mk.dim .gl { opacity: .22; }
+.mk.dim .ml, .pod.dim .ml { opacity: .5; }
+.ml { position: absolute; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--ink); text-shadow: 0 0 2px var(--halo), 0 0 2px var(--halo), 0 0 5px var(--halo), 0 0 5px var(--halo), 0 0 8px var(--halo); }
+.ml.r { left: 100%; top: 50%; transform: translateY(-50%); padding-left: 7px; }
+.ml.l { right: 100%; top: 50%; transform: translateY(-50%); padding-right: 7px; }
+.ml.t { bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 4px; }
+.ml.b { top: 100%; left: 50%; transform: translateX(-50%); padding-top: 4px; }
+.maptl { position: absolute; left: 10px; top: 10px; z-index: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 236px; pointer-events: none; }
+.maptl > * { pointer-events: auto; }
+.maphint { font-size: 12px; line-height: 1.35; color: var(--ink2); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 9px; }
+.mapbtn { border: 1px solid var(--border); background: var(--surface); border-radius: 7px; padding: 5px 11px 5px 8px; cursor: pointer; font-weight: 600; font-size: 12.5px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.mapbtn:hover { background: var(--page); }
+#locator { position: absolute; right: 10px; top: 10px; width: 112px; height: 98px; z-index: 2; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+#locator path { fill: var(--land); }
+#locator rect { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.mapnote { position: absolute; left: 10px; bottom: 10px; z-index: 2; display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ink2); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px 4px 5px; max-width: calc(100% - 20px); }
+.mapnote .tag { background: var(--surface); }
+#maptip { white-space: normal; max-width: 380px; min-width: 150px; }
+#maptip .trow { display: flex; align-items: center; gap: 6px; margin-top: 3px; white-space: nowrap; }
+#maptip .trow .sub { font-size: 11.5px; }
+
+.list { columns: 3 190px; column-gap: 18px; padding: 4px 4px 0; }
+.list .grp { break-inside: avoid; margin-bottom: 10px; }
+.list h3 { padding: 4px 8px 2px; color: var(--ink2); font-weight: 600; font-size: 12px; }
+.listnote { margin: 0 4px 8px; }
+.unit { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 5px 8px; border-radius: 6px; cursor: pointer; text-align: left; }
+.unit:hover { background: var(--wash); }
+.unit[aria-current="true"] { background: var(--wash2); font-weight: 650; }
+
+.verdict { padding: 0; overflow: hidden; }
+.vhead { padding: 16px 18px 12px; display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.vhead h2 { font-size: 20px; margin: 0 0 2px; line-height: 1.2; }
+.vstatus { display: flex; align-items: center; gap: 12px; margin: 0 18px; padding: 12px 14px; border-radius: 8px; background: var(--wash); font-size: 19px; font-weight: 650; line-height: 1.2; }
+.vbody { padding: 6px 18px 4px; }
+.qa { padding: 11px 0; border-bottom: 1px solid var(--grid); }
+.qa:last-child { border-bottom: 0; }
+.qa .k { color: var(--ink2); font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.qa .k small { font-weight: 400; font-size: 11.5px; }
+.qa p { margin: 0; font-size: 14.5px; }
+.qa ul { margin: 0; padding-left: 18px; font-size: 14.5px; }
+.qa li + li { margin-top: 2px; }
+.evbtn { display: flex; width: 100%; justify-content: center; align-items: center; gap: 8px; border: 0; border-top: 1px solid var(--border); background: var(--wash); padding: 11px; cursor: pointer; font-weight: 600; }
+.evbtn:hover { background: var(--wash2); }
+.evbtn .car { display: inline-block; transition: transform .15s; font-size: 11px; }
+.evbtn[aria-expanded="true"] .car { transform: rotate(180deg); }
+.empty h2 { font-size: 18px; }
+.empty { padding: 14px 14px 8px; }
+.empty h2, .empty .sub { margin-left: 4px; }
+.empty ol { margin: 8px 0 0; padding-left: 20px; color: var(--ink2); }
+.empty li { padding: 2px 0; }
+.keyrow { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 7px 8px; border-radius: 6px; cursor: pointer; text-align: left; }
+.keyrow:hover { background: var(--wash); }
+.keyrow[aria-pressed="true"] { background: var(--wash2); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.keyrow .lab { flex: 1; }
+.keyrow .num { font-weight: 650; font-size: 16px; min-width: 24px; text-align: right; }
+.keyrow.zero .num, .keyrow.zero .lab { color: var(--ink2); font-weight: 400; }
+#evidence { margin-top: 14px; }
+.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.answers .q { padding: 11px 0; border-top: 1px solid var(--grid); }
+.answers .q:nth-child(-n+2) { border-top: 0; padding-top: 2px; }
+.answers .q.wide { grid-column: 1 / -1; }
+.q .k { color: var(--ink2); font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.q p { margin: 0 0 4px; }
+.q ul { margin: 2px 0 0; padding-left: 18px; }
+
+.pitch { display: flex; gap: 10px 32px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.pitch .lead { margin: 0; font-size: 21px; }
+.eq { display: flex; align-items: stretch; gap: 8px; font-weight: 650; font-size: 14px; flex-wrap: wrap; }
+.eq .op { align-self: center; color: var(--ink2); font-size: 18px; font-weight: 400; }
+.eqb { display: flex; flex-direction: column; justify-content: center; padding: 5px 12px; border-radius: 8px; background: var(--wash); border-bottom: 3px solid var(--axis); line-height: 1.2; }
+.eqb small { font-weight: 400; font-size: 11.5px; color: var(--ink2); }
+.eqb.t { border-color: var(--obs); }
+.eqb.s { border-color: var(--alt); }
+.plane { display: block; width: 100%; height: auto; }
+.plane text { font-size: 11px; fill: var(--ink2); }
+.plane .zl { font-size: 12px; font-weight: 650; fill: var(--ink); }
+.plane .ax { font-size: 12px; font-weight: 650; fill: var(--ink); }
+.plane .pl { font-size: 13px; font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.vplane { padding: 10px 14px 0; }
+.meters { padding: 4px 18px 10px; display: grid; gap: 9px; }
+.meter { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 12.5px; }
+.meter .mlab { color: var(--ink2); font-weight: 600; }
+.meter .track { height: 10px; border-radius: 5px; background: var(--wash2); overflow: hidden; }
+.meter .track i { display: block; height: 100%; border-radius: 5px; }
+.meter b { font-size: 13.5px; white-space: nowrap; }
+.acts { padding: 0 18px 14px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.acts .k { color: var(--ink2); font-size: 12px; font-weight: 600; width: 100%; }
+.act { border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 600; background: var(--wash); }
+.pleg { display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 12px; color: var(--ink2); margin-top: 4px; }
+.pleg i { display: inline-block; width: 9px; height: 9px; background: var(--ink); transform: rotate(45deg); margin-right: 7px; }
+.pleg i.dash { width: 18px; height: 0; border-top: 2px dashed var(--ink2); background: none; transform: none; vertical-align: middle; }
+
+/* ---------- Does it work? ---------- */
+.top { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 14px; align-items: stretch; margin-top: 12px; }
+.planebox svg { max-height: 430px; }
+.cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; margin-top: 14px; }
+.pane { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px 8px; min-width: 0; display: flex; flex-direction: column; }
+.pane .cap { color: var(--ink2); font-size: 12px; font-weight: 600; }
+.pane h3 { font-size: 17px; margin: 0 0 6px; line-height: 1.25; }
+.truth { display: flex; gap: 2px 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+.truth b { font-weight: 650; }
+.says { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 12px; margin-top: 6px; }
+.says > div { padding: 9px 0; border-top: 1px solid var(--grid); }
+.says .who { color: var(--ink2); font-size: 12.5px; font-weight: 600; }
+.says .what { display: flex; flex-direction: column; gap: 5px; justify-content: center; }
+.says .said { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.says .said .chip { font-size: 15.5px; font-weight: 650; white-space: normal; }
+.says .said > .txt { font-size: 15.5px; font-weight: 650; }
+.says .said.also .chip { font-size: 12.5px; font-weight: 400; }
+.pill { display: inline-block; border-radius: 5px; padding: 1px 9px; font-size: 14.5px; font-weight: 700; background: var(--ink); color: var(--surface); }
+.pill.off { background: none; color: var(--ink2); box-shadow: inset 0 0 0 1.5px var(--axis); font-weight: 600; }
+.strip { display: flex; gap: 1px; align-items: center; height: 20px; margin: 4px 0 6px; }
+.strip span { flex: 1; height: 100%; border-radius: 2px; min-width: 0; }
+.strip span.s0 { height: 5px; }
+.strip span.s2 { background: none !important; box-shadow: inset 0 0 0 1.5px var(--st-insufficient); }
+.strip span.out { opacity: .5; }
+.takeaway { font-size: 21px; font-weight: 650; margin: 0 0 8px; line-height: 1.3; max-width: 900px; }
+.nums { display: grid; gap: 14px; grid-template-rows: auto auto auto; align-content: start; }
+.numt { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.numt .big { display: flex; align-items: flex-start; gap: 10px; font-size: 34px; font-weight: 650; line-height: 1.05; margin-bottom: 8px; flex-wrap: wrap; }
+.numt.hero .big { font-size: 50px; }
+.numt .big .arrow { color: var(--ink2); font-weight: 400; }
+.numt .big small { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink2); margin-top: 5px; line-height: 1.2; }
+.numt .big .unit2 { font-size: .5em; font-weight: 600; align-self: center; }
+.numt .lab { font-size: 13.5px; }
+.explore > summary { font-size: 14px; font-weight: 600; color: var(--ink); padding: 4px 0; }
+.explore[open] > summary { margin-bottom: 12px; }
+.picker { flex-wrap: wrap; }
+
+@media (max-width: 1080px) {
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .nums { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; }
+  .numt.hero .big { font-size: 40px; }
+}
+@media (max-width: 940px) {
+  .sit, .charts, .charts3, .answers { grid-template-columns: minmax(0, 1fr); }
+  .answers .q:nth-child(2) { border-top: 1px solid var(--grid); padding-top: 11px; }
+  .stat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lead { font-size: 16.5px; }
+  .mapbox { height: clamp(380px, 62vw, 560px); }
+}
+@media (max-width: 720px) {
+  .cmp, .nums { grid-template-columns: minmax(0, 1fr); }
+  .mapnote { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .mk .gl, .evbtn .car { transition: none; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="row" style="justify-content:space-between">
-    <div>
-      <h1>Strep A surveillance and early warning</h1>
-      <div class="sub">Separates a real change in infection from a change in testing. Decision support for public health review, not a diagnosis.</div>
+  <div class="hin">
+    <div class="row between">
+      <div class="row" style="gap:8px 22px">
+        <h1>Strep A surveillance and early warning</h1>
+        <nav role="tablist" id="tabs"></nav>
+      </div>
+      <div class="row" style="gap:8px"><span class="tag sim">Synthetic data</span><span class="tag">Decision support, not diagnosis</span><span class="tag" id="gen"></span><button class="ghost" id="theme" type="button"></button></div>
     </div>
-    <div class="row"><span class="tag sim">Synthetic data</span><span class="tag" id="gen"></span></div>
+    <div class="pitch">
+      <p class="lead"><b>More positives: outbreak, or just more testing?</b></p>
+      <div class="eq" role="img" aria-label="Positives found equals tests done times share positive. Tests done changes with screening, staff and devices. Share positive changes with infection.">
+        <span class="eqb">Positives found</span><span class="op">=</span>
+        <span class="eqb t">Tests done<small>screening, staff, devices</small></span><span class="op">×</span>
+        <span class="eqb s">Share positive<small>infection</small></span>
+      </div>
+    </div>
   </div>
-  <nav role="tablist" id="tabs"></nav>
 </header>
 <main>
-  <section id="tab-situation">
+  <section id="tab-situation" role="tabpanel" aria-label="This week">
     <div class="row controls">
-      <div class="seg" id="level"><button data-v="communities" aria-pressed="true">Communities</button><button data-v="regions" aria-pressed="false">Regions</button></div>
+      <div class="seg" id="level"><button type="button" data-v="communities" aria-pressed="true">Communities</button><button type="button" data-v="regions" aria-pressed="false">Regions</button></div>
       <label>Week of <b id="weekLabel" style="color:var(--ink);min-width:86px"></b><input type="range" id="week" min="0" step="1" aria-label="Week shown"></label>
       <label><input type="checkbox" id="suppress" checked> Hide counts under 5</label>
+      <div class="seg" id="view" role="group" aria-label="Show as" style="margin-left:auto"><button type="button" data-v="map" aria-pressed="true">Map</button><button type="button" data-v="list" aria-pressed="false">List</button></div>
     </div>
-    <div class="tiles" id="tiles"></div>
-    <div class="grid2">
-      <div class="card list" id="list"></div>
-      <div id="detail"></div>
+    <div class="sit">
+      <div class="card mapcard">
+        <h2 id="mapTitle"></h2>
+        <div class="mapbox" id="mapbox">
+          <svg id="base" role="img" aria-label="Outline map of Australia with state and territory borders" preserveAspectRatio="xMidYMid meet"></svg>
+          <div id="stlabs" aria-hidden="true"></div>
+          <div id="markers"></div>
+          <div class="maptl"><button class="mapbtn hide" id="zoomout" type="button">‹ Whole of Australia</button><div class="maphint" id="mapHint"></div></div>
+          <svg id="locator" class="hide" aria-hidden="true"></svg>
+          <div class="mapnote"><span class="tag sim">Synthetic data</span><span>Locations are approximate and invented. Names are not real places.</span></div>
+          <div class="tip" id="maptip" aria-hidden="true"></div>
+        </div>
+        <div id="list" class="hide"></div>
+      </div>
+      <div class="side">
+        <div id="verdict"></div>
+        <div class="card" id="key"></div>
+      </div>
     </div>
+    <div id="evidence"></div>
   </section>
-  <section id="tab-scenario" class="hide"></section>
-  <section id="tab-evaluation" class="hide"></section>
-  <section id="tab-burden" class="hide"></section>
-  <section id="tab-quality" class="hide"></section>
+  <section id="tab-proof" class="hide" role="tabpanel" aria-label="Does it work?"></section>
+  <section id="tab-methods" class="hide" role="tabpanel" aria-label="Evidence and methods"></section>
 </main>
+<script>
+/* Australia outline with state and territory borders.
+   Source: Natural Earth, Admin 1 - States, Provinces, 1:10m (naturalearthdata.com). Public domain, no permission or credit required.
+   Processing: Australian features only, outer rings, islands under about 10 km2 and remote territories dropped, simplified with
+   Douglas-Peucker at 0.006 degrees, projected and rounded to 0.01 degrees. Projection: equirectangular with longitude scaled by
+   cos(26 degrees S). x = (lon - 112) * cos(26deg) * 100, y = (-9 - lat) * 100. "d" is SVG path data in those units. */
+const GEO = {"WA":{"d":"M1452,609l3,2 1,2 0,5-1,1-6-6 0-8 1-1 2,1zM1475,596l2,3 1,5-8-8-1-8 1-1 1,0 2,2zM1303,487l5,1 5,1 0,1-5-1-3,1zM1528,2269l-6,2-15,7-10,7-39,17-18,6-23,4-18,6-3,3-22,6-21,3-11,0-10,1-3-1-2,1-8,1-27-4-11-4-6-1-4,2-3,2-3,1-6-1-12,6-30,22-18,5-22,11-9,3-8,9-6,4-12,3-31,5-4,2-14,10-6,9-2,9-6,10-5,22-5,2-3,3 0,1-4,3-5,5-2,5 0,3-1,1-7,4-2,4-4,0-1,0-4,6-3-1-3-3-7-1-3,1-7,9-3,1-2-1-2,2-3,0-4-11-3-2-5-2-17,4-2,0-3-2-4,1-12,0-3,2 1,3-2,2-3-3-2,2-10-3-4,0-3,0-4,4-1,6-4-3-2,3-9,0-2-1 3-3 0-2-2-3-1-4-6-7-6,1-5,4-8,3-4-3-4-1-7,2-2-3-6-3-18,0-10,2-5,3-6-3-12,3-4-1-5,0-7,3-20,0-2,2 0,2-2,1-12,3-1-1-9-2-9-1-7,2-5-2-4,0-6,3-7,1-4,1-7,7-8,4-3,1 1,1 0,1-4,2-3,7-4,3-3,7 0,3 2,2 6,2-7,2-3-3-3,0-2,1-1,3 0,3 2,2-3,2 0,2-1-1-2-4-3,0-3,2 0,5-3,1-1,0-2-3-5-1-2-2-17-2-3,1-5-1 4,5-9,2-5,4-1,2 1,2 2,0-3,4-10,5-12,3-3,2-5,9 1,5 0,2-1,1-11,0-6,3-3,1 0,1 2,1 1,1 0,4-1,0-7-3-7,2-10,0-1,1-7,1 0,2 1,1 4,2 1-1 0-2 0-1 2,1 1,3 2,1 4,0 0,1-1,0-5,2-6-1-5-4-5-2-6,0-4,1-1,2-1,6-7-5-7-1-11-6-1,1-6-2-4,1-2-1-2,0-3,5-3-2-5-2-4,1-5-2-5,4-2,0-12-4-1,2-6,0-2,2-5-3-5-1-2-1-4,0-6-5-2-2 1-1 9,3 2-1-1-2-5-1-5-5-1,0 2,4-2,2-4-1-7-3-14-4-7-1-3,1 0-4-6-10-15-16-12-9-8-4-2-2-19-9-10,0-2,1-4,5-1-2-8-8 0-1 0-9-4-8 0-16-1-6 3-8-3-6 0-4 4-6-1-10 5,2 6,8 7,2 8,1 8-2 6-3 7-9 5-8 5-12 1-1 3,1 3-1 0-3 0-6 0-2-1,0-2,10 0-27-4-21-2-15 2-7 7-8-1,4-5,6 0,5 5,11 2,1 1-2-1-2-3-5-1-5-1-1 1-1 3,2 4,0 1-1 1-3-1-2-3-1-1-3 3-8 0-4-1-3-3-2 3-4-1-1-5-5 4,0 2-1 2-7 0-3-2-3 0-3-1-3 1-14-2-16-1-8-2-4-7-10-5-12-9-13-12-31-7-11-5-5-2-9-5-11-4-11 0-7-2-8-3-5 2-2 0-4-4-3-1-2 2-6-2-6-2-2-1-4 3-13-2-7-1-9 1-8 3-14 0-4-3-5-5-20-5-12-17-20-4-7-1-4-1-1 1-4 0-9-6-14-9-12-10-17-6-4-7-8-2-4 0-5-4-16 0-6 4-9 0-2-7-24-5-13-22-40-10-14-6-10-25-26-1-2-1-5 1-1-5-10-8-9 0-1 5,3 4,2 2,4 1-10 0-7 1-6 2,27 1,4 3,7 1,0-2-7 0-4 1-4 1-2 0-11-2-6 0-3 3,5 1,12 1-2 3,0 0,4 1,5 3,8 1,5-1,2 0,3-1,4 1,1 2-1 0-6 1-6-1-4 0-4 2,0 1,2 1,6 0,3 1,7-1,2 1,2 0,8 1,0 1-2 1-3 2-3-1-4 1-1 2,4-1,11-1,1 3,0 1,5 2,0 0-4 7-2 1,1 3,0 0-4 4-2 1-2 2-3 0-3-2-6 1-2 0-4-9-10-9-2 0-4-3-4-3-4-3-1-1-5 1-3-2-1 0-3 0-3-3-2 0-3-1-4-4-3-1-4-3-5-1-3 1-5 4-8 2-2 1-4 1,0 1,9 1,2 4,1 3,7 2,4 2,1 2,3 4,2-1,5 1,2 3,2 0,1-2,4 0,4-2,5-1,12 2,3 0,2 3,0 1,1 2,0 5-9 3-8-2-7 0-3 2,1 3,3-1,14 2,2 2,0-1,5 3,14 5,6 4,5 3,1 5-6 4-1 3-6-4-12 3-14-3-6 0-2 0-1 2,3 5-1-3-4 0-2 2-7 0-2-9-5-1-3-1-1-1-3-2-3-1-2-4-2-3-8-8-12-6-15 0-4-5-9-8-5-2-1-4-12 2-6-3-3-2-1-1-6 2-3-2-7-5-9-10-11-3-7-1-5 0-16 1-4 3-4-2-12 4-6 0-8 4-6 2-9 1-1 2-1 4-12 3-2 4-2 2-3 3-2 3-7 1-13-3-17 1-4 3-2 2-5-1-12-4-14-4-5-5-1 1-6-2-9 1-3 3-1 4-6 1-8 5-7 7-22 2-6 2-4 2-6 8-11 3-2 8-3 2,3-3,3-2,7-4,26 4,10-1,5 1,1 2-5 2,1 0,2-1,4-1,0-3,4 1,4-1,4 1,2 2,2 3,0 4-5 6-3 1,1 2,4 1,0 3-1 2-12 4-12 3-3 0-4 3-1 2-9-2-3-1-4 1,0 4,4 6-11 1-1 2-8 3-1 2-2 7-3 13-9 4-1 3,1 5-1 3-3 1,0 0,2 11-7 23-10 1-3 12-15 17-9 1-4 5-7 5-6 19-9 2-3 2-9 2-1 7,2 5-3 9-2 5-3 1-3 6-1 10-8 9-11 0-2 3,0 2,1-3,1-1,6-2,2 0,3 6,5 6-1 4-3 9-5 4,2 4-4 2,1-1,3 2,3 11,5 12,0 7-1 8-5 3,1 1,0 1-1 1,1 5-2 1,1 9-4 3-5 4-1 1-3 1-4 19-13 3-1 1,2 1-1 2,1 8-3 1,0 2,2 1,0 4-1 18-4 7,1 5-3 6-1 2-2 4-7 7-9 2-5 7-4 1-3 3-1 2,0 4,4 0-4 2-1 22,5 3-1 2,3 3,2 4,2 2,0 4-3 3-3 3,0 2-1 0-3 1-1 6,1 24-5 15-1 38-15 27-13 21-16 11-12 9-13 10-15 4-9 0-4 3-3 4-10 0-5-2-2-1-3 3,1 6-2 5-4 1-4 0-1-4-3 3-3 4-9 1-1 4,2 4-1 10-8 2-2 1-4 6-3 3-3 2-3 2,1 2-4 9-5 2-3 2-6-1-6-1-2-9-2-3,1-2,3-2-2 2-3 1-4-1-10 1-10-2-5-3-10 0-22 2-8 2-3 1-1 7-8-2-2 2-3 12-12 3-2 0,2 0,1 2,0 1-1-1-5 3,0 2,3 6,2-6-11 1-3 1,1 1-3 2-3 2-1 1,3 3,0 2-1 3,0 3-3 2,0 6,2-6-5-1-3 1-10 2-3 5-1 3-4 1-1 3-9 2,0 6-5 1,1-1,4 5,3 0,2-2,1-4-1-1,4 1,2-3,5 2,5 4-2 0,7 2,1 2-1 3,3 3-2-1,3-2,1-1,2 0,2 1,2 4,2 1,3-1,7 3,2 3,5 4,3 1,8 6,7 3,7 1,2-1,3 2,4 4,2 2,4 4,5 1,4 3,5 2,7 1,0 1-2-1-5-2-7 1-9 2-5 0-3 2-6 1-2 1,0 1-2-6-9-1-5 2-5 1,1 5,0 1,1 1,5 1-1 4,2 1,1 2,5 5,3 3,5 5,1 0-2-3-1-3-3-5-16 1-1 1,1 4,3 1-3-3-2 0-2 0-1 3-3 1-2 5-3 1-4 0-2-2-1 0,4-2,2-10,3-2-1-3-7-3-7-10-7-7-2 0-1 5-2-2-3 5-3 0-1-1-1-3,0-2-1 1,4-3,0-8-8 5,2 1-1-2-4 2,1 5,4 6,2 2,0 0-1-4-1 5-3-13-6 0-1 4,0 0-1 9,3 6,0-4-3-2-1-2-3 2,0 6,2 0-5-5,0-4-4-1,1 1,1-1,1-6-5 3-1 0-2 0-2-2-1 2-3 1-1 2,1-1-2 9-1 2,1 1-2 2,2 2,0 3,3 0,2-3-1 0,2 1,1 4,0-1,2-7,1 6,5 5,2 1,4-2-1-1,1 2,6 1-1 2,1 0-9 5,1 3,3 1,0-3-6-1-3 3,0 0-1-4-3-2-3 5,2 5,1 1,1 3,0 5,1 4,3 2,8 3,2 10,1 2-5 2-1 8,4 11,1 5-1 1,1 6-2 4,1 3,3 3,1 4-1 2-2-6,1-13-7-11-1-7,1-2,1-1-2-3,1-2-1-2-5 1-4-1-3 1-4 3-2 1-9 1-1 1,1 1,6 4,6 3-5 2-2 2,1-1-13 1-1 2,0-1-2 0-6 3-3 2-1 2,2 2-6 2-1-4-2-5,0-2,2-2,4-2,2-4,10-3,3 1-5-2-2-2-9-1-1 0,2-3,2-1-7-1-5 1-3-2-4 1-2 1,2 1-4 1,3 1-5-1-2-2,1 1-5-1-2-2-1 5,1 2-1 0-4 2-2 3,0 7,4 4-1 0-7 1-1 1,1-1,3 1,1 3,0 1-1-2-2 0-2 1-3 1-2 3-1 0-1-2,0 0-2-3,2 0-3 1,0 1-2-3-1 0-4 3,1 1-1 1,2 4,2-2,4 5-4 4,3-2,3 6,0 3,1 4,5 3,1-1,6 3-2 1,1 0,2 2,1 1-5 2,0 9,7-10-10 1-7 5-4-2,0-2-2 0,2-2-1-3-2-11,6-1-1-1-3-1,0 0-2 4-3-1-1 1-1 4-2 3,1 4-6-3-1-1,3-2,0 0-2-2,3-8,6 0-3-1,1 0-3 1-3-3-1 2-5 2-1 3,0 4,2 1,1 4-5 0,2 1-4 0-2-2-1-1-6 4,2 2-2 1,0 1,1 0,1-2,2 0,2 1,0 0,3 2-3 1,0 2,1-1,3 4,9 1-4-2-9 1-2 1,3 4,2 1,1 2,0 3,4-1,2 1,1 4,1 0-1 3,0 5,1 1-1 0-2-3,0-2-1 0-2 2-1-3-3 6-3 0-1-1-1-3,1-3-2-2,1-1-2-3,1-1-1 1-2-3,1-1-2-2,1-3-1 0-1 2-1 1-2 3-1 1,2 2,0 0-3 2,0-1-2-3-1-3,0 0-1-2-1-1-1-1-5 0-1-2,1-1-2-1,0 0-2 3-1 1-3 2,0 0-2 0-1 5,0 0-2 4-2-6,0-1-2 3-3 3-1 2,0 3-7 0,7-1,4 4-5 1-2 1,1 3,9 0-5 2,0 0-2 1-2-1-1 0-2 3,3-1-5 1-1 1,0 4,1 0,1-2,4 1,0 4,0 0-2 0-2 2-1-1-1 2-9-3-5 0-6 1-3-1-1 2-1 0-1 1-1 2,1 0,3 2-1 4,4 1-2 1,0-2,4 1,0-1,2-1,1-2-1-1,0 2,18-4,9 0,3 1-1 5-13 1-9 1,0 1,1-1,2 1,1-1,3 5-1 1-3 1,2 0,1 1,0 1-1 2,1-1,1-2,1 1,4-1,2 2,1-1,3 2,2 6,4 1-4-2-3 2-5 3,0 2,3 1-1 0-3 3,1 1-1-1-5-1-1-1-3-2-2 0-2 7-3 0-3 1-2-1-3 0-3 4-2 3-2 0-6 1-1-2-4-2-1-10-1-2-5 1-3 3,4 1,0 0-4 2-1 2,5 2,0-1-6-4-3-2-2 4,1 1-3 2-1 1,1-1,3 3,0 2-1-2,4 2,1-2,2-2,3 7-5 3-1-1,2-4,3 3,0 2,3-4,1-1,4 4-1 1,2-3,3 1,0-1,3 5,3 0,1-1,1 2,1 3-1 0,2 2-4 3-1 0-1-2-2-2-1 2-5 2-2-1-1 1-1 3-1 1-3 4-4 2,2 2,0 5-6 3,1-3,2-1,2-2,2 0,3-4,5 1,1 6-2-3,4 2,4 4-2 0,1 0,6 4,3 0-5 3-2 1-2 0-7 2,2 2,3 1,0 2-5 0-1 1-5-2,2-2-2 1-3 3,1 2-2 6,1 1-1-3-2 1-1 3,1-1-2-3-1-6-13 4,0 3-2 1,2-1,2 2,1 1-2 2,0-3-3 0-2 2-1 2,1 2,1 2,0-2-2 4-2 4,5 2,1 0,5 3-2 0,3 1-1-1,6 3-1 2,7 2,2 4-5-1-2 0-2 2,2 0,5 1,0 3-6 6,6 3,1-1-4 1-2 1,0 2,4 2,0 1,2 2-2 3,5 0,7 2,2 1-2 2,1 6,5 3,1 5,5 2,4 6,6 3,9 3,1 1,6 1,0 1-2 2,0 0,2-2,3 0,1 2-1 1,0 6,6-1,1 0,3 2,1 4-2 4,4 1,3 5,2 5,5 3,0 2,1 0,3-3-1-1,1-1,1 1,6 0,2-4,0-2,2 1,1 0,4-4,11 0,5-2,5 0,3 2,3-1,11-2,1-1,0 2,8 1,3-2,4-4,5 1,1 6-4 1-4 2-8 0-5-2-6 1-1 0-3 1-1 9,8 3,5 3,9 0-11-6-8 0-2 0-3 0-4-2-2 0-4 1-4 7-6 0-2 2-4 2,4 2,10 1,1-1-5 1-2 5,6 3,0 0-4-3-6-1-6 0-1 3-2-4-3-1-2 1,0 4-1 8-4 5,3 11,2 3,3 2-1 6,2 8,0 7,3zM109,1707l1,2 0,4-2,1-2-1-2-8-7-8-3-3-3-9-5-8 1-2-1-5-3-7 0-11 3-4 1,1 4,1-1,5 4,8 0,9 8,17-2,5 0,2 3,1-1-2 1,0 5,8zM95,1626l-1-2 3-10 0-8 1-3 2-2-1,13-2,7 0,5-1,2zM104,1593l-2,3-2,4 0-4 2-16 2-4 0,4-2,9 0,3zM311,1173l1,2-3,4 0,3-2,2-1,1-4,3-2-3-2,2-1,0-1-1 2-6 8-11 2-2 2,0zM1116,625l2,0 1,1-2,3 2,1-2,1-3-1-2,2-3-2 0-1 6-2zM1130,633l3,1 2,5 2,1-9,4-3,0 0-3 2,1 1-3 3-2-4,0-3,1 1-2-2,2-3-2 1-1 1-3 1,0 1,1 0-2 1-2-2,0 1-1 6-4-2,6 0,1 3,1zM1162,597l-1,1 2,2 0,1-1,2-3-4-2,0-1-2 1-1 1-1 2,2 2-3zM1186,547l1,1-3,6 3,5-5,2 0,3-1,1-2-3-2,0 0-7 1-1 1,0 2,2 0-5-2-1 0-2 4-2-1-2 2,0 1,3zM329,2315l2,9-2-1-1-7zM314,2300l3-1 2,2-3,2-7-1 2-1 2,0zM151,1945l2,0 2-2 2,0-5,5-1,1z","c":[915,1647]},"NT":{"d":"M1585,585l0,2-2,0-2-4-1-3 3,2zM1576,580l5,8 0,8-8-16 1-1zM2057,306l4,1 0,2-1,2-1,1-2-1-2-3-1-4zM2064,303l2,1-3,1-4-1 0-2 4,0zM2078,293l-1,1-5,1-1-1 1-2zM1924,259l4-1 2,1 1,1-1,1-7,1 1,3-2,2-2-1 0-1 0-3zM1930,245l1,3 2,2-6,0-4,4 1-3-1-2 3,0zM1528,587l8,3 2,2 1,3 3,0 2,3 0,8 2,6-4,10 1,0 3-5 2,0-1,3 0,4 3-13 2,0-4-24 1-3 2,2 1,3 2-3 3,0 3,2 1,2 10,3 2,3 1,5 4,2 1,2 3,7-1,5 4-3 2,0 2,6 4-1 1,0-1-3-6-8-4-14 2-5 1-6 5,2 8,1 7-2 1-2 5-4 4,3 1-8-1-2 0,3-2,2-6,1-8,5-3,0 3-6-7,3-5-4 0-1 0-2-6-5-1-6 11-1 1-2 6-5-4,1-5,3-2,1-7-1-5-2-5-5-2,0-1-2-2-1-1-2-5-4 1-8 4-5 1-5 6-9 1-5-2-4 3,1 2-1 0,3 4,0 1,1 1-2-1-6 1-1 1,3 2,1 7-2 2-3 1-6 0-2-3-3 0-1 3-4 6-7-1-2-1,2-1,0 1-8 3-10 1-7 3-2 2-5 1-1 0,2 0,5 1,1 5,2 7-3 6-5 2,1 11-14 1,0 6,3-2-4-6-3-8-11-3-1 0-11 1-5 0-6 1-2 2,0 1-2 2,4 2,0 8-3 3-7 0-6 1-3-1-5 1-3 4,1 0-3 4-2 6,2-2-3 1-2 5,8 3,1 0,2 1-1 2,1 1-1 3,1 2-1 0-1-7-2-1,0-4-4 1-1 3,0 1-2-1-2-2,0 2-8-1-5 3-1-4-4 2-1 3-1 3,1 2,2 4,1 4,1-1,4 2,12 1-4 1-1 3,2 5,8-1-3 2-1 5,3-1-3-7-6-1-3 5,0 4,3-2-3-2-2-2-1-2-3-1-1-2,2-2-1 0-5 3-1-1-1 1-1 4-4 3,2 8,1 2,1 0-2-2-5 0-7-3-4 1-2 2-2 2,0 3,2 2-2 3,3 2-1 5,4 2,3 2,0-2-4 2-3 1-10 2-3 2,4 1,11 2,3 5,5 4,2 4,1 8-2 3,2 15-3 10-5 2,3 2,1 11,5 5-3 5-6 4-1 2-5 1,0 2,2 1,5 6-3 3,2 3,8-3,5 0,3 6-8-2-7 0-4 1-4 11-6 11,5 7-1-5-1-6-5-1-7 2-15-1-3-4-4 5-7 2-4 2-2-7-2-3-2-3-3 1-3-3-2 0-2-1,0-2-3-5-3-6-2-2,1-3,2-7,0-4,3-1-1-7,4-2,0-4-4-1-3 3-2-2-1-4,1-1-3-1,1-2-2 0-1 3-1-1-2-1-1-3,1 0-3-5-1-5,1-4-1 0-1 3-1-1-3 4,2 1-2-3-6 5,2 1-5 5,8 4-2-1-6 1,1 1-1-1-4 3,1 3,4 3,1-1,3 1,1 3-2 0,1-1,3 1,4-1,4 2,1 1-4 1,3 0,5 2,3 3,0-1-6 1,0 2,1 1-1-1-2-3-3 0-3-1-4 1-1-2-4-2-2 0-2 1-2 3,1 2,5 2,2 2,6 2,1-1-9 1-2 1-1 2,1 1-1 1-3 4,9 0,7 1,1 1-1 1-5 3-2 2,2 4,8 0,3 2-1 3,5 4,3 5,10 4,1 2-1 3-4 1-3 5-2-1-2 3,0 3,2 0-5-2-3 1-1 2,0 3,2 2,4 2,1 2,3 4,7 2,1 0,5 8,14 2,2 7,1 2-1 1-3 5,0 1,1-4,3 1,3 4,0 3-4 1,2-1,3 3,0 3,2 5-4 1,2-1,9 0,1 3-6 2-1 3,3 3-1 2-1 1-4 3,1 3-1 5-6 3,1 4,2 2,0 1-2 2,4-3,1-1,3-2-1-2,2-2,2 1,3 9,5 6-3 2-3 2-1 3,4 0,5 5-5 2,5 3,2 0,1-2,0-1,2 2,3 0,6 1,1 1-3 5-3 0-4 2-1 9,7 4,2 8,0 6-1 1,1 10-10 5-1 1,5 2,4 4,0 2,9 9,2 4,6 3,2 3,3 6-2 7,6 2-1-1-2-4-2-1-2 7-1 4,4 5-2 0-1-4,0-8-4 8-4 1-1-2-1 2-2 3,0 1-2 5-1-1,3 2,1 3-1 4-1 1-3 1-1 0,2 5,2 4-4 7-4-1-1-6,1-5,4-1-3 1-4 2-3 2-1 2,2 5-4 4,1 8-7 1-1 3-1 1-3-2-5 1-1 5,2-3,7-8,10-5,2-3,3 0,1 6-2 6-1 4-2 2,1-8,4-6,6-10,9 0,4 1,4 4,4 2,3 2-4 1-1 2,0 2-4 6-7 2,0 1,3 2-3 3-1 8-8-2,4-2,3-2,4-4,2-1,2 2,5 2,0 6-3 2,0 0,3-2,1-2,4-3,5 1,3 1-1 1,8 1,1 2-1 0-3 1,0 2,2 6-2 2,3 7-2 3-2 1-4 6-14 0-2-3-2-9,1-1-2-4,0 0-2 4-2 1-2 5-6 1-2 3,0 10-9 1-2 2,1 3-1 1-2 4-1 0-2 1,2 0,1-4,3-5,1-1,1 0,2 2,2 3-2 1,0 2,9 3,0-1,7 1,2 6,7 1,2 2,2 3,0 2-1 2-3-1-1-2-1-3-3-2,1 1-2 2,1 4-3 6,5 5,1 4,7 1,3-1,3 2,1 4-1-2,2-5,2-13,15 0-2 3-4 1-2-2-1-4,3 0,7 2,2-3,1-3,4-2,5 2,3-1,1-5-1-2,1-1,2 2,3 0,5-1,2-2-1-3-7-1-1-2,1 1,5-2,1-3-4 1,8 3,3 2-1 0,4 2,0 6,4 1,3 1,2 0,1-3-3-2,0-2,3-1,0-1-5-1,0-1,2-1-1-2,1 0,3 2,1 1,3 3,1-2,4-1,6-2-2-2,1-1,2 0,7-2,1 0-3-1,0-4,2-3,6-2,2-2-1 0-1 2-2-1-3 3,0 1,0 1-2-2-4 1-12-1-1-3-1-3,4 2,3-1,4-3,0-1-3-1,0-2,2 1,5-1,1-1-1-1,3-3,1-2,2-1-5 1-4-1-5-4,4-1,4 0,3-2-1-1,1 0,8-1,0-1-7-2-2-3,1-2,6-1-3-3,2 0,2-2,3 0,4 3,1 0,4 4,0 0,1 0,2-2,0-2,1-2-2-2-1-1,1-1,2 1,8-1,3-1,3 4,7 3-2 0,3-2,1-1,2 1,3 3,1 3-1 3-2 3-4 0-3 3,0 1,1-2,3-2,6-2,5 0,2-2,4 0,4-2,4-4,2-2,18 1,6-4-1-2,3-3,1-5,4-8,16-1,1-3-1-1,2-7,13-1,4 0,3-6,4-2,3-5-1-1,1 2,1 0,1 2,7 5,14 8,7 6,3 3-1 6,7 3,1 4,3 6,3 8,8 8,4 5,5 3,1 8,5 2,1 1,5 2,9 6,5 7,1 10,10 2,0 4-1 1,4 5,5 5,6-2,6 1,2 2,0 2-1 1-3 2,0 7,1 4,3 1-1 1-3 5-4 2,3 3,3 10,6 4,0 4,4 4,5 6,5 5,1 1,2 3,0 3,3 5-1 18,8 11,19 7,7 5,3 0,946-809,0zM2217,666l1,2 3,2-4,8-3-3-2-4 1-2zM2229,664l3,4-1,1-2-2-2,0 1,5-3,3-2-1 1-6-1-3zM2254,675l3,2-1,3-2,5-3-2-1-3-3-1-2-8-2,0-1,2-1-1 1-5 2-3 1,2 1,0-1-3 2-1 0-3 1,0 1,4 2,1 2-1 0,2 1,0zM2212,654l-1,2 0,5-1,3-4-1-2,1-2-1 1-2-1-2 2-3 0-3 7-1zM2238,659l-2,1 0,2-3,2-1-4 2-3-1-2 0-1 3-4 0,4zM2136,587l0,3-3,0-2,1-2-1 3-2 0-2-1-1 2-2 2,1zM2183,471l0,2-3,1-1,2 2,0 1,3-1,0-3,6-3,0 1-2-3-7-2,1 0,7-3-2-1-10 5,2 3-7 1-1 2,1zM2243,518l-2,1 2,4-1,1-1,1 2,3-2,0 0,1-2-1-1,2-4-2-2,1-3-2-6-1-5,3-3-1-16-6-4-2-4,1-2,2-3,0 1-2 7-4 2-5-1-3-1-9 2-12-2-5 0-1 1-1 4,3 4-1 1-1 0-2 1-1 3,3 1-2 2,1 0-3 1,1 2-1-2-2 0,1-2-5-1,0 0-2-1,0 1-1 3-1 1,4 2-2 1,0 2-4 4-1 0,4-1,2-2,1-1,2 1,2 3,0-2,3 2,4 1,1 7,1 2-2 1-3-2,0 2-5 5,1 2,5-4,5-2,6-3-1-3,1-2,2 0,6 4,3-2,1-1,1-2,0 0,3-2-2-3,1 0,6 2,5 1,1 5,0-1-3 1-1 7,6 3-2 2-4 1,1 4-1zM2169,443l0-2-1-4-2-1 2,0 7,10 0,2-3-2 0,2-1-1 1,4-2,5-1-1 1-4-2-4zM2231,308l1,5-1,1-2-3 0-3zM1832,307l3,1 0,3-1,2-2,0-4-3 2-2zM2183,298l3,1-2,2-3,3-4,1-3,3-3-1-2-1 0-4 3,1 3-3 1,0 0,3 3-1 1,0zM2199,289l1-8 2-1-2,7 1,2-2,2zM2212,275l1-1 0,1-4,5-4,0-1-1 1-1 3-1zM2153,271l0-3 2-2 4-2 3,1-4,6-2,1zM1853,265l3,0-1,4-1,2-4,1-2,0-1-1-3-4-1-2 4-2 3,2zM2195,251l5-5 1,2-1,3-8,5-1,3-6,4-1-1-4,3-2,1 0-1-5,4 1-4 4-2 3-6 2-1 3,4 4-6 1,1 0-1zM1666,271l1-1 3,2 5,5-1,3-5,3-4,0-3,1-5-3-7-2-3-2-8,2-8,3-6,1-4-2-2-3 1-2 4,0 0-7 0-2 7,3 3-2 2-3-2-10 2-4-1-2-4,0 2-4 5-5 4-6 5-1 2-1 1,5 4,6-2,5 1,4 5,5 1,2 0,6-1,5 3-1zM1756,241l-1,6-4,0-1,2-1,7 1,4-3,1-5-3-8,14-3,1-3,1-2,4-9,5-13,10-2,0-4-5-18-9-2-1 1-2-9-6-2-3-6-2-1-11-2-1-2-5-3-13-1-2 1-3-3-5 0-5 0-2 3-3 10,15 4-3 3,2 1,3-4,4 1,3 2,0 6-6 1,1-1,4 3,5 3-5 11-2 4-5 3,0 3,1 4,3 2,6 2-9 5-3 4-4 2,6 4,9 1-1-1-5 0-4-2-1 1-4 2-4 4-2 2,1 1,2 0,2-1,3 1,1 1-1 1-3 4,2 3-2 2,1 1,3 0,2 2,1 0,5 1,3 1,1 2-2 1,0zM2226,204l-4,17-4,1-1,4-2,3-2,4-1,0-2,5-5,6-1,1-1-2-1,3-2-1 2-3-2-1 7-6 2-2 1-5 6-9 3-1 2-8 2-4-1-1 1-2 2,1 1-2zM1842,216l2-2 0-5-4-6 3,2 4-2 2-5 1-1 1,0-1,4 3,10-1,1-2,1 0,2 5,2-2,2 1,6-2,7-1,2-3-3-1-6z","c":[1921,1048]},"SA":{"d":"M1995,2350l-6-5-4,2-3-1-2,1-3,4-5-1-4,4-3,1-1-2 1-2 0-5 1-3 2-3 1,2 2,0 2-1 0-2-4-5-1-3-6-6-4,2-1-1-1-4-6-3 0-3-3-1 0-1 2-2-3-2-4,0-2,0 0,4-2,3-6-3-1-3-1,0-2,2-3,0 0,3 5,1 2,3-2,1-3-2-3,2-9-2-3,3-7-4-4,2-10-10-3,0-2,1-1,0-1-4-2-1-13-10-2-1-10,0-7-2-6,1-4,2-2,2 3,5-1,0-7-2-6,2-8,0-4-1-3-3-7-8-14-9-13-9-22-12-17-8-15-5-4-1-4,2-9,6-18,6-9,0-13-2-21,0-4-2-10,0-7,2-12,0-17,3-20,0-7,2-23,2-6,2-12,1 0-569 1079,0 0,802-3-3 0,407-25,1-5-3-3,0-13-10-6-2 0-2-3-2-2-6-9-15-11-10 2-1-1-2-1-2-7-4-1,0 0,2-3-1-18-22-5-9 4-3 1-2-5-7-1-6-5-3 0-2 10-5 3-2 2-3 2-8-1-15-11-25-14-29-5-4-5-8-23-21-18-13-8-4 4-1 4,2 40,34 11,12 9,18 0-5-5-10-2-6-11-12-5-3-3-4-17-14-14-9 0-3 4,1 0-4 5-4 2,0 2,3 5,2 0,2-1,5 1,1 2,1 0,1-3,3 0,1 6,1 4-1 0-4 2-4 0-2-7-5-4-2-2-1 6-3 7,1 1-3-2-3 1-5-1-1-3,3-1-4-3-3-8-1 2,1-2,1-7,5-7-1-6,3-1,3 1,2 7,4 0,1 0,1-3,0-8-2-3-3-7,1-1,0 3,3 8,0 3,3 3-1 2,1-1,1-4,1-4-1-3,1-5-2-6,0-10,3-3,4-6,4-9,1-14-1 0-1-7,3-4-1-4-4 1-6 1-2 11-5 3-2 6-9 7-4 1-8 2-3-1-4 1-8 4-7-2-17 0-8 1-2 1,0 2,1 1,2 0-2-1-4-4-2-1-2-3-1-1-5-6-5-4-7-3-2-3-6-3-12-2-3-4-3 1-3-1-2-7-8-6,11 0,2 2,5-3,5-6,5-4,12-1,6 3,3-3,7-1,8-5,9-3,12-1,3 1,2-3,3 0,7-7,5-4-1-6-4-3,0-4-1-5,0-8,5-7,0-2,0-6,7-11-1-6,3-2,2-4,2-3-1-3-3-1-2 2-4 3-1 1-1 0-1 3-2 2-5 0-4-1-3 3-3 0-2-1-1 5-7 7,2 4,1 11-2 4,2 7,2 3,0 2-3 1-12 2-4 0-5 3-9-3-9 0-6-2-2-4,2 2-5 1-2 2,0 1-4 1-12-3-8 1-2 4,1 3-6 1-4-2-3 2-4 5-4 1-2 0-2-2-2 10-9 6-10 2,1 7-10 2-1 1,1-1,1 0,2 3-1 0-9-3-7-4-6 1-4-4-7-1-3 4-7 3-1 6-4 1,1 2-1 3,1 1-1 1-1-1-5-2-6-3,0-2-2-5-21 0-2 3-2-4-4-4-1 0-5-4-6 0-1 2-1-3-2-1-3-1,0-1,5 0,5 0,7 2,1 2,3 1,12-3,6-2,0 0,1 0,2 2,4-1,1-3,0-5-3-2-1-2,1-4,3 0,4-7,8-5,3-2,8-4,7-2,12-6,9-7,15-6,6-12,2-3-1 0-2-2-2-2,0-1,1-1,3-4,2 0,1 1,2 7-2-8,5-6,1-4,3-4,1-1,2-9,3-2,2-1,3-8,6-5,2-6,4-1,5-11,19-8,4-3,3 1,2-1,2 1,3 0,3 0,4-2,1-1,0-2-5-10,4-2,1-1,6 2,5-1,1-2-2-2,0-1,1-1,3 0,4 2,4 0,2-4,0-4,4 2,1 4,0 4-2 3-3 3,2 1-1 0-4 1,0 2,0-1,8-3,4-1,2 3,8 1,2-4,3-2-1-1-4-6-3-1-2-3-4-3-1-4,0-4,3 0,2-1,1 0,3-5,0-1,0 0-4-1-3-14-15-8-4-4,0 2-4 0-1-5-5-5-2-5,1-5,2-1,0 0-2 4-6 0-2 3-3 1-3 1-1 1,1-1,5 3,2 8,2-2,1 0,2 4,3-1,1 3,3 3,1 8-2 0-1-5-1 0-5-3,3-2-1-1-6 1-1 1-3-3-6-2-13-1-6-3-4-3,0-3-4 3-1 1-1-1-2 1-1-1-9-4-5-3-6-4-2-12-12-9-6-2-4-4-2 1-1 0-2 1-6 0-6-4-13-8-8-4-2-1-2 5,0-2-6-9-3-2,1-1,1 0,2 5,1 1,2 2,2-3,2-4-5-4-1-6-3-3-1-6,3-1-3-1,4-2,2-5-5-1-5-3-6-5-1-2-1 5-3 0-2-2-3-2-1-1,1-7-2-1-2 5-5 1-2-2-6-3-5 0-2 13,2-2,4 0,3 2,1 1-4 4-4 2-5-2-9-4-7zM2349,2682l-1,4-3,2-4,4-4-1-6-3-5,0-5-2-6,1-12,4-1,3 1,5-2,4-4,1-9,4-4-2-4-5-13-3-3,1-2,4-2,1-6-1-4,0-1-1-9,3-5-2-4,1-3,0-2,2-5,0-5-9-6-1-5-5 1-4 1-2 2-5 0-3 2-1 8-1 10-4 25-4 6-3 12-2 5-4 10,3 2-1 6,0 5-2 1,1 2-1 1,1 0,1-3,2-2,3 6,1-6,7 2,1 4,0 4,2 8-2 1,2 0,3 0,1 2,1 5-2 4-6 2,0 12,3 1,5zM2197,2615l2-1 1,0 2,3-1,1-4-1 0-1zM2173,2601l2,2 1,4-4,0-2-7-5-5 2-1 2,1zM2280,2547l1,3-2,4-2-2zM2026,2471l1,2-4,2-3,3 0-1 1-6 5-1zM1938,2332l-2-1 0-2 4-3 3-2 5,0-5,2 1,2-2,3z","c":[2141,2108]},"QLD":{"d":"M2337,754l5,7 9,7 2,2 9,3 1,2 7,0 11,4 5-1 10,0 2,3 14,6 15,3 3,2 2,6 9,5-2,4 1,10 6,12 2,3 3,3 4,1 11,2 13,9 5,6 15,4 2,2 9,3 3,5 4,4 10,1 11-2 15-3 3-3 6,0 6-4 3-2 8-6 4,0 3-5 7-3 3-9 2-13 2-3 2-5 1-7-1-5 9-13 3-9 3-1 7-9 3-6 1-7 1-1 1,0 3-6 1-6-1-1 0-3 2-4 3-9 0-5 7-16-1-2-4-11 3-4 3-24 4-17 8-19 1-7 0-1 2-1-1-2 4-4 0-5 2,0-1-1 1-7 0-2-3-5 1-1-3-5-5-26-1-8-2-6 1-8 7-20-1-9-1-3-9-13-1-8 0-9 5-21 3-8 3-5 3-9 2,0 2,0-1-2 3-8-1-3-2-2-3-7-2-12-2-2 4-10 1,2 2-1 5-4 3-4 5-15 1,0 0,3 2-2 1,0 3,4 1,12 4,7 0-6-3-9 7-3 2-2-7,0-2-1-2-3-6-2 11-7 3,1-4-2-1,0-2,2-9-1-2-2-2-4-5-2 5-4-1-1-4,1-3-2 0,1 0,8 2,0 1,1-3,0-6,2 0-2 9-23 2-8 1,0 4,1 3,0-1-2-1-2-2,2-1-1 4-15 3-5 4-4 4-2-2,4 2,12 4-7 5,3 1-3 0-1-2-1-1-3-4-1-1-4 1-4 1-9 4-5 0-5 11-37 0-10 3-9-2-17 1-3 2-2 4-1 1,1 3-2 5-1 7-8 3-7 2-4 5,1 3-3 1,0 0,2 4,2 2,2-2,3-2,2-2,4-3,1 0,7-2,3 4-2 2-6 2-1 3,1 1,1 0,5 3,0 0,2 0,3 0,2 1-2 2-1 4,1 1,4 3,6 1,6 1,3-1,5 0,6 4,3 3,7-5,10 2,2 0,6 1,5 1,23 6,5 1,0 5,4 10-3 6,6 5-1 2,2-2,1-2,0-9,16-2,1 0,6-1,3 1,1-1,8 3,1 6,0 7,5 2,3 0,8 2,3 2,3 6,2 4,3-3,6 1,1-3,5-1,15 1-3 3,2 3-2 5,1 4-3-4,9 1,3-1,13 3,12 0,13 0,2 4,3 1,4 0,8 0,2 1,0-3,8-3,15 3,8 3,6 0,3 1,3 7,6 1,8 1,2 0,10 4,13 3,6 5,7 3,1 4,1 2,2 1-1 3-1 7-4 4-4 5-4 1-3 1-8 1-1 1,2 2-1 2,4 4,1 13-6 3-6 0-3 1,0 2,1 7,9-1,4 0,6 2,1 3-3 0,4-2,3 1,6 0,1 3,3 2,5 2,0 5-1 4,5 9,1 1,4 2,2 1,6 8,8 2-2 9,5 6-1-1,3 1,2 5,7 6-1-9,15-1,8 3,8 4,0 1-3 2,1 0,2 0,2-4,1-1,2-1,2 2,1-1,4-3,2-1,4 0,1 2,0 1,6-1,1 0,1 4,5 1,3-1,3 5,12-1,6 2,3-2,3 0,3 7,9 3,7 0,4-3,10 2,1 1,5-5,7 0,8-1,3 1,3 3,0 2,1 1,5 3,4 5,9 5,5 4,2 2,5 3,2 2,5 3,4 0,1-3,1 0,1 2,4 1,3 2-1-1-5 4-5 4,3 3-4 4,0 0,3-2,2 1,1-5,8-1,5 1,1 2,2 4,7 1,8 3,5 3,7 3,3 1,12-1,1 3,5 3,3 1,3-4,5 0,9-2,3 2,1-1,2 2,3-1,7-7,16-2,5 0,5 1,2 0,3 1,2 7,9 2,1 5,1 0,1 3,11 0,2 2,0 4,1 1,0 4,1 0,8-4,10-2,14 1,2 5,9 7,5 4,6 6,3 3,4 3,0 6,4 3,1 5-2 5,7 9,6 5,0 5-5 1-3-1-4 1,0 4,7-2,4 1,3 7,9 1-1 2,0 8,2 2-1 13,0 2-1 0-2-4-7 0-1 2,1 2,3 4,11 6,9 1,5 2,5 0,2 1,3 0,1-3,1 2,1 8,11 9,1-2-7-1-8 7,2 2,2 1,9 1,3 5,5 4,1 4,0 1-3 2,1 2-1 5,6 14,3-1,2 3,4-4,2 2,2-2,1 4,2 2,4 7,3 0,1 0,2 3,0 2-1 1-2-4-1 1-1 3-1 0-1-3-4 1-3 1,0 3,2 3,0 3-3 1,10 2,2 2,1-1,3 1,0 2-1 1-4 1,2 0,2 2-1 0,2-2,2 3,1-1,3 5-2 2,0 0-2 2,1 2,3-1,2 2,3 2,1 1,2-1,4 1,3 7,5-3,1 4,5-3,0-2-1-1,1-2-3-2-1 1-3-3-3-1,0-1,3-2,1-2,0-1-2-2-1 2,6-3,4-1,2-2,0 0,1 3,6 2,0 1,2-2,3 2,1 1,3 3,1 2,4 2-1 2,2 1,5-2,6 2,0 2-5 4,3 5,0 4,4 1-1 3,0 1,1 0,1-4,0 1,3-1,3 6-1 1,2 4,1 2,4 3,1 2,4 0,4-3,5 0,4 4,6 1-3 1,1 1,2 2,0 1,3-1,1 2,6-3,2 1,1 4,1-4,4 0,5 5-3 1,1 3,1 0,5 2,1 1,2 2,0 3-5 0,1 1,3-4,5-1,2 4,9-4,2 0,4 3,6 0,8 4,8 2,9 3,6-2,3 2,0 3,5-2,4 5,3 4,4 1-1 1,4-1,7-3,4 3,0 6-4 5-7 4,4 2,5 7,6 3,8 5,4-3-10-8-19 0-2 2,0-2-4 4-13 7-3 3,2 3,8 3,3 1,3 3,4-2,1 2,3 2,1 7,3 10,5 3,4 7,3 8,7 1-1-3-4-1-3 1-2-4-3-1-5 1-6 2-5 4,2 1-1 2,1 0,2-1,0 0,2-1,1 4,3 1-1-1-3 1-2 1,4 2,4 4,2 1,2-4,4-1,1-2-3-1,2 2,2-2,2 3,0 1,0 0,6 1,1 2-2 1-8 1,0 1,4 0,8 2,0 2,5-4,23-4,0 3,4-1,3 2,4-2,8 0,4 3,2 0,2 0,3 2,1 0-1 2,2-1,3-2,2-2,1 3,10 6,8-1,1-5,0 0,1 3,1 3,5 5-3 6,3 2,1 1,3 3,1 5,6 2,8 3,4 8,2 2,4 2,0 2,4 7,7 2,4 1,0 1-2 2,0 5,3 1,2-2,1 0,2 2,2 1,1 2-6 1,2 2-1 6,5-1-5-5-5 2-2 3,0 3,3 2,1-2,2 1,2 2,0 0-1 3-3 1,7 2,5 2,2 3,1 3-2 1,4 3,3 6,19 4,10 3,2 3,6 3,3 14,10 9,3 5,6 2,4 2,15 7,11 4,3 0,2-1,1-4,0-1,1 5,1 7,6 7,1 3,2 1-3 1-1 1,3 6,2 2,13-4,2-2,4 7-4 2,0 0,1-2,3 2,2-5,6-1,2 1,9-2,0 5,5-2,0 0,2 6,2 3,7 1,7-1,3 0,4 4-7 0-5 1-1-1-2 2,2 3,9 5,1 3-1-6,13-6,26 1,5 4,1 0,1-2,7 0,19 1,2 3,1-1,7 2,5-2,2 0,7 1,3 5,13 0,3-2,2-3-2-3,1-4,2-3,4-1,4 4,1 3-1 1,1-1,4-3,3-1,2 0,2 2,2 7,3 2,9 2,2 4,0 1,3 2,5 2,3 0,7 3,4 2,4 4,5-1,3 2,0 2-2-1,9 0,6-1-3-2,4 1,3 3-3 0,12 6,8-14,10-3-1-12,2-2,4-5,5-15-1-7-2-6,3-4,1-9-4-3-3-2,1 0,2-3,1-2-1-1-4-3-2-1,0-5,4-2,5-2,2-9,2-5,4-6,1-10,5-4,3-4,2-1,2 3,3 1,4 6,7-1,4-1,7-3,9-7,3-7-1-3,5-5-2-4-6-6,4-8,2-3,6-1,5-3,3-2,3-3,2-1,1-4,2-2,0-1-5-2-2-2-9 1-1-2-8-11-7-8-1-1-1-2-10-6-1-4-3-4-1-8-4-16,2-15-1-12-11-2-1-3,2-9,0-13,5-23,1-5,2-1-2-7,0-1-3-1-1-10,1-6,10-14,6-1,2-3,2-3,4-8,3-3,9-8,6-716,0 0-300-270,0zM3729,1842l5,0-3,8-5,22-5,1-1-3 1-4 1-2-1-3 1-6-1-6 3-5 0-5 2,0zM3722,1834l-1-7-2-2-1-2 0-13-1-3 1-1 2-2 3,0 3-2 1,0 0,2-4,18 1,13-1,1zM3682,1627l4,6-1,1-4-6zM3718,1599l1,2-3,7-17,38-6,21 1,5 0,4-1,3-3,1-5-7 0-4-1-4 0-3-3-1-1-3 0-3 4-2 1-10 3-3 3-7-1-6 1-2-1-2-4-1 1-2 14-11 6-10 0-4-2-7-5-7-3,1 6-7 7-6 1,19 1,5zM3539,1482l1,4 0,2-2-1-1-4-2-3-1-3 1-2 2,5zM3530,1467l1,1 1,7-3,3-4,0-5-5-1-5-8-8-8-11 4-2 0-2 1-1 1,1 3,0 1,2 5,2 3,2 2,0-2,2 2,0 4-4-1,7 0,5 2,5zM3391,1334l3,2-1,1 0,3-2,4-2-1 1-3-1-1zM3464,1328l2,1-1,2-3,3-2,1-1-1 0-1 1-1-2-2-1,1 3-5-2-4 3,0zM3408,1304l-1,5 2,3 0,4-2,6-2,1-1-1 1-3-1-1 0-4 1-4 1-2 0-2zM3442,1274l2-1 2,1 3-1-3,4zM3442,1268l0-1-1,1-2-1-1,1 0-6 5,4zM3334,1142l0,3 2,3-2,1-4,4-1-3 3-1zM3332,1132l-3-3-2,4-1-2-2,1-1,0 0-4-2,1-2,0 3-4 1-1-2-1 2-7 1-1 2,5 0,3 2,1 2,3 2,2 0,1zM3322,1114l-3,4 0-3-1,1-1-1 0,1-2-2 3-5-1-2 1-1 2,1 1-1 1-2 2,2-4,5zM3276,1097l2,1 1,2-1,5-2-1 0-5zM3133,1012l1-1 0,5-1-1-3,3-2-2-2-3 2-1 2,0 1-2zM3085,938l3,3 0,1-2,1-2,5-2,1-6-2-2-9-3-5-6-5 0-3 2,0 8,3 2-8 0,2 1,1 5,1-2,5 0,2 3,4 2,1 0,2zM2477,804l0,1 2,3-1,2-4,1-2,1-2,0 0-2-2,0-1,1-1,1 0,2-1,0-2-4 4-4 4-5 0-2zM2435,783l4-2 2,0 0,2-3,1-2,2zM2493,744l0,7-2-3-1,2 0,3-4-1-4,2 0,1-3-4-3-3-2,3-3,1 0,2 3,1 0,1-1,1-4-1 0,1 0,4-2,5-2,1-3-3-1,1-1,4-6,3-7,0-4-6 0,7-1,0-2,3-1-6 2-3 1-5 4-5 1-4 3-2 3-4 18-4 5-3 3,0 2,0 4,4 5,0-1,2 2,1 1-3zM2719,167l2,2 1,2-7,2-2,4-4-2-3-7 1-4 6-2 1-3 1,1zM2720,158l3-1 2,2 1,2-2,2-3,1-2-1 0-3zM2723,114l3,3 1,2-1,1-1,1-3,5-3-2-3,0-2-2 0-3 1-1 1-3 1-1zM2713,108l1,2-1,4-2,4-2,1-4-5 0-2 4-7 3,1zM3114,975l3-1-1,2-1,1-8-1 1-4 0-4zM2764,37l3,2-4,3-2,1-7,0-3-1-1-2 1-2 3-1 5,1zM2715,24l7,2-1,3-5,0-6-2 1-2z","c":[2925,1358]},"NSW":{"d":"M3731,1915l2,3 3-1 2,10-2,23 1,9 5,7-1,4 0,3-2,3 1,11-8,7-4,6-4,9 1,6-2,1-6,12-1,4 2,8-1,2 1,5-4,11 1,4-2,2 1,6-2,4-1,3 1,6-2,3-2,8-5,8 0,11-1,4-5,9 1,3-1,3-4,7-1,5-3,5-2,14-3,10 1,2 1,9 2,4 2,1 2,0 1,4-4,6 0,4 1,2 0,3-4,4-3,5 0,3-2,4 1,2 1,6-4,5-1,3 0,2 1,2 1,2-1,2-8,9 1,3-2,3 1,1-5,6 1,2 0,1-5,6-1,4 1,1-12,11-6,9 1,3-2,3-2,6 1,2 4,3 0,1-4,6 1,3 2,1-3,9 0,2 2,1-13,5-9,7-1,3-5,2-4,4 0,2 3,3-4-2-4-2-2,2-4,2 2,2 9,1 1,0-1,4-3,0-4,2-4,0-7,1-10,4-7,5 1,3-6,5-1,4-2,2-3,3-4,13-6,5 0,3 1,1-1,1-4,4 2-5-2-2-6,4 2,3-3,0 1,3 2,0 2-2 1,0 0,2-2,3-4,5 1,1-1,1 1,3-2,0 0,2-1,2-5,0-2,2-3,0-2,1-2,0-2-4-1,1 0,4 2,1-2,3 2,0 3-4 1,0 1,1-2,6 1,1 1-1 2-5 1,3-3,7 0,4 1,2-1,8-4,0-2,3 1,1 2,1 1-2 1,1-2,7 1,1-3,5-5-4-1,0-2,4-5,0-1,1 4,2 2-1 6,0 0,2-6,1-1,3-1,0 3,1-1,2-12,9-5,6-4,7 0,3-2,5 0,4 1,4-2,1-2,5-2-1 1-2 0-1-2,0-4,4 1,1 3,0 5,4 2,0-3,1-1,2-2,12-2,3-5,3-2,5-2,1 4,3-1,2-2,0 4,3-1,4 2,1 5,1-1,7-3,3-3-3 2-3-1-2 0-2-2,0-6,2-2,5 2,0 1,4-3,0-3,2-2,5-6,2-1,4-4,4-1,3 1,5-4,4-4,6 0,8-3,3-7,14-2,1-4-2-3,2 2,2 2,5 0,3-1,1-3,2-4,4 1,6-1,10-4-1-2,1 0,2 2,0 3,2 0,1-2,6 2,8 1,2-2,1 1,4-4,5-2,4 0,5-2,4 1,7-6,12-1,8-5,6 1,2-3,6 0,2 3,2-2,5 2,3 0,3-1,1-1-1-4,4 2,2 5,0 4,3 1,2 1,5 3,5 0,1-6-2-3,2 2,6-1,4 0,4 2,8-1,1-158-71-8-1 7-12 1-5-2-3-3-1-1-2 0-6-2-4-5-5-1-2 2-5-4-10 1-7-1-2-3-2-1-2 0-5-5-2-2-3-18-7-14,6-2-1-1-3-4-1-3,1-3,0-3,2-2,3-2,7-3-3-3,0-8,1-4-2-3,3-2,3 1,7 3,3 6,1 0,1-8,2-5-4-1-3 1-6-4-2-3,0-1,3-2,0-5-3-3,1-3-3-4,0-1-2-6-1-6-5-7,0-4-2-3,2-2-1-1,0-4,7-2,0-11-1-2,0-1,2-5-2-5-1-3-1-8-1-2-3-2-1-3,0-6,1-4,0-4-2-16-12-3-1-4,0-10,4-4,1-10-3-9,0-10,2-4,2 0,6-3,6 4,5 1,2-1,2-2,0-6-2-7,5-6,1-2-3-1,0-3-3-7-1-10-11-3-1-3-4-6-13-3-3-4,0-6-6-3-1-7-9-3-2-6-1-2-4-7-3-6-4-3-1-2-2-4-2-7-1-6-4-1-2 1-2 0-6-4-2-7-2-4-2-5-8-3-15 1-4 0-3 2-2-1-3 1-3-3-3-4,1-2-4-11-5-8-1-5-2-1,2-5-3-4,2-3-6-6-4-5,2-3,9 0,2 0,2-6,1 1,5-1,1-2-2-5-1-3-2 0-3-5-9 0-3-7-7-1-11 3-6-1-2-5,0-3-2-4-5-2-8-4,0-4-3-5,1-2-3-2-2-2-1-6,1-3,0-4,1-4,0-8-3-4,1-7,4-5,6-2,1-2-1-2-4-4,0-6-4-6,1-2-3-6-3-4,1-5-3-8,0-2-1-2-3 0-502 716,0 8-6 3-9 8-3 3-4 3-2 1-2 14-6 6-10 10-1 1,1 1,3 7,0 1,2 5-2 23-1 13-5 9,0 3-2 2,1 12,11 15,1 16-2 8,4 4,1 4,3 6,1 2,10 1,1 8,1 11,7 2,8-1,1 2,9 2,2 1,5 2,0 4-2 1-1 3-2 2-3 3-3 1-5 3-6 8-2 6-4 4,6 5,2 3-5 7,1 7-3 3-9 1-7 1-4-6-7-1-4-3-3 1-2 4-2 4-3 10-5 6-1 5-4 9-2 2-2 2-5 5-4 1,0 3,2 1,4 2,1 3-1 0-2 2-1 3,3 9,4 4-1 6-3 7,2 15,1 5-5 2-4 12-2 3,1z","c":[3148,2318]},"VIC":{"d":"M3413,2851l-2,2-5,2-10,1 1-1-1-1 1-2 0-1-2,2-5-1 4,5 0,1-3,4-4,7-6,2-2,2-7,3-2,2-14,1-4,1-2,2-2-3-7,0-3-1-4,1-28,1-5,2-11-1-27,1-16,4-19,6-14,7-15,9-18,14-28,25-9,10-9,7-3,4-1-1 1-1-1-1-13,3-7,0-3,2-7,0-4,1-4,3-6-4-8,0-3,1-4,5 3,2 2,4 3,0 0,4 2,2-1,2 1,1 3,0 4-5 4,0 1-4 2-3 2,0 1,2-1,6 1,5-2,3-2,7 1,1 2-1 1,4-4,3 0,4-4,1-4-1-2-2 0-2 2-3-5-3-2-3-2-6-6-7-8-5-7,1-1,7-7,1-2-8-4-7-9-10 6,4 3,0-4-5-7-1-9,4-3,0-3-2-5-8-6-3-6-1 5-4-1-1 1-3-1-3 3-2 2,2 3-1 4-3-1-4-3-1 1-3-5-8-3,0-8,0-2,2-2-2-4,1 1,2-2,2-1,3-3,1 2,4 1,5-9-1-2,1-2,3-3,2-2,2 1,1-8,1-1,1-5-3-14-13-5-2 0-1 5,1 6,5 8-1 8-3 2-2-1-2 3-2 1-3 8-9 1-3-2-8-2-3-6-2-2-4-2-6-4-3-2,0 0,3-8,0-2,4-6,3-5,5-11,3-2,2-1,1 1,2-1,1-3-1-8,1-2,1-1,3 1,1 13,2 5-2 7-4 4,3 2,1-1,5-2,1-2,2-1,2 0,3-11,0-4,1-4-1-4,1-13,10-4,1-2,2-5,2-1,2-6,2-5,4-1,4-4,2-3,5-6,5-12,4-4,6-5,2-3,3-3,2-8-6-9-4-10,0-2,0-9-9-5-3-10-2-13-4-4-4-10-7-12-6-1-4-3,1-1,3-6-4-10,0-1,2-4,2-5-1-7-3-13-9-17-2-8,2-4,3-1,3 3,6-4-1-3,2-1,3-2-1-3-4-2-1-4,0-2,2-2,0-2-1 2-5 0-3-2-2-14-12-7-4-15-7 0-407 5,6 2,1 8,0 5,3 4-1 6,3 2,3 6-1 6,4 4,0 2,4 2,1 2-1 3-4 5-4 8-3 8,3 4,0 4-1 3,0 6-1 2,1 2,2 2,3 5-1 4,3 4,0 2,8 4,5 3,2 5,0 1,2-3,6 1,11 7,7 0,3 5,9 0,3 3,2 5,1 2,2 1-1-1-5 6-1 0-2 0-2 3-9 5-2 6,4 3,6 4-2 5,3 1-2 5,2 8,1 11,5 2,4 4-1 3,3-1,3 1,3-2,2 0,3-1,4 3,15 5,8 4,2 7,2 4,2 0,6-1,2 1,2 6,4 7,1 4,2 2,2 3,1 6,4 7,3 2,4 6,1 3,2 7,9 3,1 6,6 4,0 3,3 6,13 3,4 3,1 10,11 7,1 3,3 1,0 2,3 6-1 7-5 6,2 2,0 1-2-1-2-4-5 3-6 0-6 4-2 10-2 9,0 10,3 4-1 10-4 4,0 3,1 16,12 4,2 4,0 6-1 3,0 2,1 2,3 8,1 3,1 5,1 5,2 1-2 2,0 11,1 2,0 4-7 1,0 2,1 3-2 4,2 7,0 6,5 6,1 1,2 4,0 3,3 3-1 5,3 2,0 1-3 3,0 4,2-1,6 1,3 5,4 8-2 0-1-6-1-3-3-1-7 2-3 3-3 4,2 8-1 3,0 3,3 2-7 2-3 3-2 3,0 3-1 4,1 1,3 2,1 14-6 18,7 2,3 5,2 0,5 1,2 3,2 1,2-1,7 4,10-2,5 1,2 5,5 2,4 0,6 1,2 3,1 2,3-1,5-7,12 8,1zM3112,2976l3,0 0,1-7,0-2,3-2,0-4-2-2-3 6,1 6-1zM2996,2951l1,0 1,4 0,2-3-3-5-2-3,0-2,2-3-2-6,1 7-6 8-2 4,2-2,1 2,2-1,0zM3006,2932l2,1 2,4-7,1-5,5-6-3-2-4 3-4-1-1 1-1 6,2z","c":[2904,2786]},"TAS":{"d":"M3236,3423l-4-1-5-4-2-5-2,3 0,1 1,3-3,0-4,4-2-2-6-6-1-3 5-2-7-3-4-4 0-3 5-3 0-4 1,0 3,1 0,3-1,3 4,3 5,1 7-2 1-1-4-1-2-5 2,0-2-2 0-4-1-1-5,1-4-1-3,1-3-3-3-1-1-2-2-2-5,2-3,1 0,3 5,10-4,4-7,3-2-2-1-3 1-2 4,4 1-1 1-3-1-2 1-5-5,2-1-4-5-3-6-8-1,0-2,1 6,6 3,8-2,5 0,6-1,1-5-4-1,2 4,5-5,5 1,12-1,2-3,2-4-2-1-1 0-2-6-1 2-3-1-5 0,2-4,3-3-2-1-7-1,0-3,2-1,4 1,3 10,7 2,3-3,3-4-2-4,2-2,1 6,0 3,1 0,1-5,6-7,1 2,1 5,2 1,2-6,0-1,2 2,2-1,1-2,1-2-1-1,3 5,2 0,2-2,1-7,3-1,0-1-2-2-1-2,0-6,2-3-4-7-4-2-6-2-2-1,1 1,5-2-1-2,1-12,0-4-3-4,3-1,0-1-4-3-1-2,1-1,4-1,1-2-3-2,0-4,1 0,3-2-1-5,1 1-7-1-3-2-3-6-4 1-2 5,2-2-3 10,0 2,1 4,6 0-5 2,1 0-2 5,4 0-4 0-4-6-4-3,5-2,1-2-2-1-3-1-1-1,1-1,4-2-1-4-4-1-5-5-3 0,5-3,0-1,2 5,0 0,1 0,1-2,2-4-1-2-1-3-5 0-3-3-3-1-3-2-1 0-4-3,1-2-1 0-3 1-2-5-3-3-5-8-1-6-8-4-10-3-2 2-5-2-1-1-5-3,0-1-4-4-1 3-4-5-6-1-4 1-3-3-9-1-9-1-5 3,2 2,4 5,2 3,4 2,1 7,5 2,9 1,4 1-2 0-7 4,1 0-4 3-5-3,2-1-3-1-1-1,0-1,2-1-1-7-8-2-1-2-8 0-1-2-1-4,4 0,4-1,0-3-2 3-8-1-8-4-7-5-5-9-7 0-3-2-1-7-10-3-1-1-5-4-11-6-9-4-4 0-1 2-1 0-2-9-15 1-5 0-3-2-2 1-4-6-8 3-3 0-1-2-3 2-1 1-2 4-1 0-2 1-6-2-11 1-4 2-2 4,9 3-1 9,2 8,0 6,4 2,3 4,1 2-1-1-2 8,1 3-1 1-4-1-3 1,0 4,4-4,1 0,3 6,4 6,1 4,2 7-2 1,4 3,2 15,3 1,4 6,5 9,1 1,2 5,1 9,4 12,5 19,1 11-4 1,4 3,1 1,0-2-2 1-1 3-2 3-4 4,0 4-2 3,0 1,2 2,4-1,1 1,2 4,1 3-2 5,1-3-3-7-1-1-4 1-4 9-2 7-4 2,1 12,2 10-7 1,2 5-2 1,3 3,1 1,2 4,1 7-6 5-9 6-3 2,0 4,4 4-1 5,3 3,0 6-4 4-10 2-1 4,1 1,2 4,0 6,6 5,1 7,8 4,8-5,5 3,2-1,4-2,1 0,8 5,7-1,1-5,5 0,2 7-6 1,0-2,3-4,13 0,9 2,4 1,3-3,8 2,6-4,5 3,7 3,5-2,8 0,5 5,6-4,6 4,1 0,2-1,4-2,4-2-2-4-2 4-5-3-3 4-3 0-1-4-1-4-3-6-2 7-4 0-1 0-2-2-1-2-4-1,1 1,3 0,2-3-1-1,1 1,5-3,1 3,2 5,1-9,0-2,1-1,2-1,8-3,2-1,3-1,1 0,2-5,6 4-3 2,1 0,1 0,2-2,2 0,14-5,4-3-3 0,2-2,1 4,4 1,4 1,2-1,7-1,2-4,2-1,2 1,4-1,1-1,0-2,4 1,2 5,0 0-1-3-1 1-2 3-1 1,3 4,0 0,2 2,2-1,3 2,1 0,2-4,2-1,2 1,5-2,1 3,4-2,3 4,1 0,1-2,4zM3176,3434l2,3 1,3-5,10-1,1-6-3 1-1-1-2-2-1 2-1-2-1-1,1-1,4-2,3-2,0-2-4-3-3 0-2 2,0 4,4 2,0 0-5-1-3 2-2 3,4 1-3-1-3 7-7zM3182,3413l3,11-1,1-3-1-3,2-1-3 4-3-2-2-5,0-2-1 0-2 6-1-3-2 0-2 3-3zM3248,3360l1,3 2,2-2,2-7,0 1,3 3,2-6,1-3,2 0-2 2-3 1-3-2,0-1-2 1-4 5-3 5,1zM3263,3331l2,1 1,3-1,1-4-3-3-1-2-2 4,0zM2967,3167l3,1 2,3-3,0-2-2-8,3-3,1-1-1-1-6 6-4 1,2zM3246,3152l12-3-2,3 0,3-1,0-2,5-2-1-1-2-3-1-2-3zM2947,3142l0,8-2,2 0,6-2,1-1-2 0-6-2-2 0-1 5-1 1-6zM2957,3147l-2,0-4-4 3-1 2-2-1-1 2-1 3,0 2,2 0,5zM3274,3137l5,6-1,1-1-1-1,2-2,1-2,3-3-1-3,2 0-3-1-3-3-1-6,3-1-1-2-1-2,2-2-1-6,0-4-2-3,0 0-1 1-4 5-3 8,0 3,2 2-3 6-1 4-3 2,1 4,5zM3237,3115l0-1-1-4-1-1-4,0-1-4-5-2 2-5-2-9-5,2-6-3 3-3 6-3 0-2 2-2-2-2 1-2 2,2 5-5 17,19 3,4 4,1 8,1-1,10-1,2-5,5 2,0 2,0 3-3 3,7 0,2-4-2-1,2 4,2 0,1-2,2-5-3-3-1-1,1-2,4-5,2-7-3-1-2 2-2-4-4zM2886,3089l3,2 0,2 0,5-2,2-1,3-3,2-2,3-3,0-9,5-2,0-1-2-1-6 1,0 0-2 0-6-4-4 0-7 2-2 0-2 0-4-1-2 1-2 0-4 5-2 2-3-1-6 1-1 5,0 2,2 6,3 2,4 0,8 1,6z","c":[3109,3302]},"ACT":{"d":"M3337,2614l5,3 1,5 4,1 1,3 9,4 5,3-4,3-8-1-1,0-3,3-2-1-6,6 1,3-1,2 1,4-2,6-3,1-1,2 2,11-1,5 1,7-5,7-1,1-8-3-2-2-2-5-2-9-1,0-2,2-5-4 0-4-2-2 1-7-1-9 3-11 0-3 1-3 26-17z","c":[3326,2650]}};
+</script>
 <script>
 const DATA = /*__DATA__*/null;
 const $ = (s, r = document) => r.querySelector(s);
@@ -131,6 +346,7 @@ const svg = (tag, attrs = {}) => { const e = document.createElementNS('http://ww
 const pct = v => v == null || isNaN(v) ? 'n/a' : Math.round(v * 100) + '%';
 const fmtDate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtMonth = s => new Date(s + '-01T00:00:00').toLocaleDateString('en-AU', { month: 'short', year: '2-digit' });
+const byName = (a, b) => a.name.localeCompare(b.name);
 const P = DATA.meta.params;
 const STATUS = [
   { label: 'Normal activity', icon: '✓', color: 'var(--st-normal)' },
@@ -139,17 +355,39 @@ const STATUS = [
   { label: 'Increasing observed burden', icon: '↗', color: 'var(--st-increasing)' },
   { label: 'Potential outbreak', icon: '!', color: 'var(--st-outbreak)' },
 ];
-const chip = (code, withLabel = true) => el('span', { class: 'chip' },
-  el('span', { class: 'ico s' + code, style: `background:${STATUS[code].color}`, text: STATUS[code].icon, 'aria-hidden': 'true' }),
-  withLabel ? el('span', { text: STATUS[code].label }) : el('span', { class: 'hide', text: STATUS[code].label }));
-const state = { level: 'communities', week: DATA.meta.weeks.length - 1, unit: null, filter: null, suppress: true, scenario: 'testing_surge', evalLevel: 'community' };
+/* Each status has its own shape as well as its own colour and icon, so it never rests on colour alone:
+   circle, rounded square, hollow ring, triangle, diamond. The same glyph is used on the map, in lists and in the text. */
+const SHAPE = [
+  () => svg('circle', { cx: 12, cy: 12, r: 10 }),
+  () => svg('rect', { x: 2.5, y: 2.5, width: 19, height: 19, rx: 4.5 }),
+  () => svg('circle', { cx: 12, cy: 12, r: 8.75 }),
+  () => svg('path', { d: 'M12 3.6L20.9 19.4H3.1Z' }),
+  () => svg('path', { d: 'M12 2.6L21.4 12 12 21.4 2.6 12Z' }),
+];
+const ICON = ['M7.4 12.4l3.1 3.1 6-6.8', 'M12 7.2v9.6M7.2 12h9.6', 'M9.5 9.8a2.6 2.6 0 1 1 4.1 2.1c-.9.6-1.6 1.1-1.6 2.2M12 17.3v.1', 'M9.6 17.5l4.2-4.2M10.4 13.3h3.6v3.6', 'M12 7v6.3M12 17v.1'];
+function glyph(code, size = 18, opt = {}) {
+  const g = svg('svg', { viewBox: '0 0 24 24', width: size, height: size, class: 'gl s' + code + (opt.cls ? ' ' + opt.cls : ''), 'aria-hidden': 'true' });
+  const col = STATUS[code].color, hollow = code === 2;
+  if (opt.ring) { const u = SHAPE[code](); for (const [k, v] of Object.entries({ fill: 'var(--ring)', stroke: 'var(--ring)', 'stroke-width': hollow ? 7 : 5.5, 'stroke-linejoin': 'round' })) u.setAttribute(k, v); g.append(u); }
+  const s = SHAPE[code]();
+  for (const [k, v] of Object.entries({ fill: hollow ? 'var(--ring)' : col, stroke: col, 'stroke-width': hollow ? 2.6 : code >= 3 ? 2.4 : 0, 'stroke-linejoin': 'round' })) s.setAttribute(k, v);
+  g.append(s);
+  if (opt.icon !== false) g.append(svg('path', { d: ICON[code], fill: 'none', stroke: hollow ? 'var(--ink)' : code === 3 ? '#0b0b0b' : '#ffffff', 'stroke-width': code === 3 ? 2 : 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  return g;
+}
+const chip = (code, withLabel = true, size = 18) => el('span', { class: 'chip' }, glyph(code, size), el('span', { class: withLabel ? '' : 'vh', text: STATUS[code].label }));
+const state = { tab: 'situation', level: 'communities', week: DATA.meta.weeks.length - 1, unit: null, zoom: null, filter: null, view: 'map', evidence: false, suppress: true,
+  demoLevel: DATA.demo_region ? 'region' : 'community', scenario: 'testing_surge', explore: false, method: 'evaluation', evalLevel: 'community', theme: (/theme=(light|dark)/.exec(location.hash) || [])[1] || null };
 const small = v => state.suppress && state.level === 'communities' && v > 0 && v < 5;
 const count = v => small(v) ? 'under 5' : String(v);
+const DEFAULTS = { ...state, theme: null };
+const withState = (patch, fn) => { const keep = {}; for (const k in patch) { keep[k] = state[k]; state[k] = patch[k]; } try { return fn(); } finally { Object.assign(state, keep); } };
 
 /* ---------- one chart function: bars, lines, dots with intervals, reference lines ---------- */
 function chart(host, o) {
   host.classList.add('viz'); host.replaceChildren();
-  const W = o.width || 640, H = o.height || 190, m = { l: 38, r: 10, t: 8, b: 22 };
+  const flags = (o.flags || []).filter(f => f.at != null);
+  const W = o.width || 640, H = o.height || 190, m = { l: 38, r: 10, t: flags.length ? 20 : 8, b: 22 };
   const n = o.labels.length, bw = (W - m.l - m.r) / n;
   const vals = o.series.flatMap(s => [...s.values, ...(s.hi || [])]).concat((o.hlines || []).map(h => h.y)).filter(v => v != null);
   let max = o.yMax || Math.max(1e-9, ...vals) * 1.08;
@@ -193,9 +431,14 @@ function chart(host, o) {
     }
   });
   if (o.marker != null) g.append(svg('line', { x1: x(o.marker), x2: x(o.marker), y1: m.t, y2: H - m.b, stroke: 'var(--ink)', 'stroke-width': 1, opacity: 0.5 }));
+  flags.forEach(f => {
+    g.append(svg('line', { x1: x(f.at), x2: x(f.at), y1: m.t - 4, y2: H - m.b, stroke: 'var(--ink)', 'stroke-width': 1.5 }));
+    const right = x(f.at) > W * 0.7, t = svg('text', { x: x(f.at) + (right ? -5 : 5), y: m.t - 8, 'text-anchor': right ? 'end' : 'start', class: 'flag' }); t.textContent = f.label; g.append(t);
+  });
   const hair = svg('line', { y1: m.t, y2: H - m.b, stroke: 'var(--ink2)', 'stroke-width': 1, visibility: 'hidden' }); g.append(hair);
   const hit = svg('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }); g.append(hit);
   host.append(g);
+  if (o.below) { o.below.style.marginLeft = m.l / W * 100 + '%'; o.below.style.marginRight = m.r / W * 100 + '%'; host.append(o.below); }
   const tip = el('div', { class: 'tip' }); host.append(tip);
   const show = s => (v, i) => v == null ? 'n/a' : (s.count && small(v) ? 'under 5' : (s.fmt || yf)(v, i));
   hit.addEventListener('pointermove', ev => {
@@ -204,6 +447,7 @@ function chart(host, o) {
     hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i)); hair.setAttribute('visibility', 'visible');
     tip.replaceChildren(el('div', { class: 'h', text: (o.tipLabels || o.labels)[i] }));
     o.series.forEach(s => tip.append(el('div', {}, el('b', { text: show(s)(s.values[i], i) }), ' ' + s.name)));
+    flags.forEach(f => { if (f.at === i) tip.append(el('div', {}, el('b', { text: f.label }))); });
     tip.style.display = 'block';
     const left = x(i) / W * box.width;
     tip.style.left = Math.min(left + 12, box.width - tip.offsetWidth - 4) + 'px'; tip.style.top = (g.getBoundingClientRect().top - host.getBoundingClientRect().top + 6) + 'px';
@@ -211,7 +455,7 @@ function chart(host, o) {
   hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; hair.setAttribute('visibility', 'hidden'); });
   if (o.table !== false) {
     const tb = el('table'); tb.append(el('tr', {}, el('th', { text: o.xName || 'Period' }), ...o.series.map(s => el('th', { class: 'n', text: s.name }))));
-    o.labels.forEach((lb, i) => tb.append(el('tr', {}, el('td', { text: (o.tipLabels || o.labels)[i] }), ...o.series.map(s => el('td', { class: 'n', text: show(s)(s.values[i], i) })))));
+    o.labels.forEach((lb, i) => tb.append(el('tr', {}, el('td', { text: (o.tipLabels || o.labels)[i] + (flags.some(f => f.at === i) ? ' (' + flags.filter(f => f.at === i).map(f => f.label).join(', ') + ')' : '') }), ...o.series.map(s => el('td', { class: 'n', text: show(s)(s.values[i], i) })))));
     host.append(el('details', {}, el('summary', { text: 'Show as table' }), el('div', { class: 'scroll' }, tb)));
   }
 }
@@ -222,16 +466,65 @@ function interval(y, n) {
   return [Math.max(0, mean - 1.645 * sd), Math.min(1, mean + 1.645 * sd)];
 }
 
-/* ---------- Situation ---------- */
+/* ---------- the two-channel plane ----------
+   x = tests done / tests expected, y = share positive / share expected, both on a log scale.
+   Positives found = tests x share positive, so each diagonal is one number of positives: a count alarm sees only
+   which diagonal a place is on, not whether it moved right (testing) or up (infection).
+   The tinted zones are a reading guide drawn from the design settings. A unit's status comes from the weekly test, not the zone. */
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function plane(host, o = {}) {
+  const W = o.width || 440, H = o.height || 270, m = { l: 52, r: 12, t: 10, b: 42 }, X = o.x || [0.25, 4], Y = o.y || [0.4, 2.5], lg = Math.log2;
+  const px = v => m.l + (lg(clamp(v, X[0], X[1])) - lg(X[0])) / (lg(X[1]) - lg(X[0])) * (W - m.l - m.r);
+  const py = v => H - m.b - (lg(clamp(v, Y[0], Y[1])) - lg(Y[0])) / (lg(Y[1]) - lg(Y[0])) * (H - m.t - m.b);
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'plane', role: 'img', 'aria-label': o.label || 'Two-channel plane. Across: tests done against usual. Up: share of tests positive against usual. Right means more testing, up means a real increase, far left is a blind spot.' });
+  const add = (tag, at, text, tip) => { const e = svg(tag, at); if (text != null) e.textContent = text; if (tip) { const t = svg('title'); t.textContent = tip; e.append(t); } s.append(e); return e; };
+  const zone = (x0, x1, y0, y1, fill) => add('rect', { x: px(x0), y: py(y1), width: px(x1) - px(x0), height: py(y0) - py(y1), fill, opacity: .17 });
+  zone(X[0], P.volume_down, Y[0], Y[1], 'var(--st-insufficient)');
+  zone(P.volume_down, X[1], P.rise, Y[1], 'var(--st-outbreak)');
+  zone(P.volume_up, X[1], Y[0], P.rise, 'var(--st-testing)');
+  zone(P.volume_down, P.volume_up, Y[0], P.rise, 'var(--st-normal)');
+  add('line', { x1: px(1), x2: px(1), y1: m.t, y2: H - m.b, stroke: 'var(--axis)', 'stroke-width': 1 });
+  add('line', { x1: m.l, x2: W - m.r, y1: py(1), y2: py(1), stroke: 'var(--axis)', 'stroke-width': 1 });
+  if (o.iso) { const xa = Math.max(X[0], 2 / Y[1]), xb = Math.min(X[1], 2 / Y[0]); add('line', { x1: px(xa), y1: py(2 / xa), x2: px(xb), y2: py(2 / xb), stroke: 'var(--ink2)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, null, 'Twice the usual number of positives anywhere on this line'); }
+  add('line', { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: 'var(--obs)', 'stroke-width': 3 });
+  add('line', { x1: m.l, x2: m.l, y1: m.t, y2: H - m.b, stroke: 'var(--alt)', 'stroke-width': 3 });
+  [[0.25, '¼×'], [0.5, '½×'], [1, 'usual'], [2, '2×'], [3, '3×'], [4, '4×']].filter(([v]) => v >= X[0] && v <= X[1] && (v !== 3 || X[1] < 4)).forEach(([v, t]) => add('text', { x: px(v), y: H - m.b + 15, 'text-anchor': v === X[0] ? 'start' : v === X[1] ? 'end' : 'middle' }, t));
+  [[0.5, '½×'], [1, 'usual'], [1.5, '1.5×'], [2, '2×']].filter(([v]) => v > Y[0] && v < Y[1] && (v !== 1.5 || Y[1] < 2.4)).forEach(([v, t]) => add('text', { x: m.l - 7, y: py(v) + 4, 'text-anchor': 'end' }, t));
+  add('text', { x: (m.l + W - m.r) / 2, y: H - 7, 'text-anchor': 'middle', class: 'ax' }, 'Tests done →');
+  add('text', { x: 13, y: (m.t + H - m.b) / 2, 'text-anchor': 'middle', class: 'ax', transform: `rotate(-90 13 ${(m.t + H - m.b) / 2})` }, 'Share positive →');
+  add('text', { x: W - m.r - 7, y: m.t + 17, 'text-anchor': 'end', class: 'zl' }, 'Real increase');
+  add('text', { x: W - m.r - 7, y: H - m.b - 9, 'text-anchor': 'end', class: 'zl' }, 'More testing');
+  if (px(P.volume_down) - m.l > 70) add('text', { x: m.l + 8, y: m.t + 17, class: 'zl' }, 'Blind spot');
+  add('text', { x: (px(P.volume_down) + px(P.volume_up)) / 2, y: H - m.b - 9, 'text-anchor': 'middle', class: 'zl' }, 'Normal');
+  (o.paths || []).forEach(pa => {
+    if (!pa.pts.length) return;
+    const q = pa.pts.map(d => [px(d.x), py(d.y)]), last = q[q.length - 1];
+    add('polyline', { points: q.map(v => v.join(',')).join(' '), fill: 'none', stroke: pa.color, 'stroke-width': pa.width || 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: pa.opacity || 1 });
+    q.forEach((v, i) => add('circle', { cx: v[0], cy: v[1], r: i ? 3 : 4, fill: i ? pa.color : 'var(--surface)', stroke: i ? 'var(--surface)' : pa.color, 'stroke-width': i ? 1 : 2, opacity: pa.opacity || 1 }, null, pa.pts[i].title));
+    if (pa.bell >= 0 && q[pa.bell]) { const [bx, by] = q[pa.bell]; add('rect', { x: bx - 6, y: by - 6, width: 12, height: 12, fill: 'var(--ink)', stroke: 'var(--surface)', 'stroke-width': 2, transform: `rotate(45 ${bx} ${by})` }, null, 'Count alarm fires here'); }
+    if (pa.whisker) add('line', { x1: last[0], x2: last[0], y1: py(pa.whisker[0]), y2: py(pa.whisker[1]), stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-linecap': 'round' }, null, '90% interval for the share positive');
+    if (pa.end != null) { const g = glyph(pa.end, 22, { ring: true }); g.setAttribute('x', last[0] - 11); g.setAttribute('y', last[1] - 11); s.append(g); }
+    if (pa.label) { const ys = q.map(v => v[1]), up = pa.side === 'above'; add('text', { x: last[0], y: up ? Math.min(...ys) - 12 : Math.max(...ys) + 24, 'text-anchor': 'middle', class: 'pl' }, pa.label); }
+  });
+  host.append(s);
+  return s;
+}
+const ratioPts = (w, from, to, wl) => { const pts = []; for (let i = Math.max(0, from); i <= to; i++) if (w.n8[i] > 0 && w.e8[i] > 0 && w.mu8[i] > 0) { const x = w.n8[i] / w.mu8[i], y = w.y8[i] / w.e8[i]; pts.push({ x, y, i, title: `${wl ? wl[i] + ': ' : ''}tests ${x.toFixed(1)}× usual, share positive ${y.toFixed(1)}× usual` }); } return pts; };
+const ACT = [['Routine testing'], ['Log the testing activity'], ['Check device, staff, reporting', 'Treat as unmonitored'], ['Test more presentations', 'Review next week'], ['Refer to public health unit', 'Community-led outreach', 'Check supplies and staff']];
+
+/* ---------- This week ---------- */
 const units = () => DATA[state.level];
 const statusOf = u => u.weekly.status[state.week];
+const COMM = Object.fromEntries(DATA.communities.map(c => [c.id, c])), REG = Object.fromEntries(DATA.regions.map(r => [r.id, r]));
 function wording(u, w = u.weekly, t = state.week, h = u.h) {
   const st = w.status[t], n8 = w.n8[t], y8 = w.y8[t], e8 = w.e8[t], mu8 = w.mu8[t], pr = w.p_rise[t];
   const obs = n8 ? y8 / n8 : null, exp = n8 ? e8 / n8 : u.p_bar, up = w.s_up[t] > h.up, down = w.s_down[t] > h.down;
   const tests = `${count(n8)} valid tests in the last ${P.window} weeks, about ${Math.round(mu8)} expected`;
-  const posTxt = n8 >= 5 || !state.suppress ? `${pct(obs)} positive, ${pct(exp)} expected for the mix of presentations tested` : `too few tests to state positivity`;
+  const hidePos = state.suppress && state.level === 'communities' && (n8 < 5 || small(y8) || small(n8 - y8));
+  const posTxt = !hidePos ? `${pct(obs)} positive, ${pct(exp)} expected for the mix of presentations tested` : `share positive not shown because a count is under 5; ${pct(exp)} expected for the mix of presentations tested`;
   const conf = pr >= 0.9 ? 'very likely' : pr >= 0.75 ? 'likely' : pr >= 0.25 ? 'uncertain' : 'unlikely';
   const power = u.power, lowPower = power < 0.5;
+  const nearby = u.members ? 'Whether neighbouring regions show the same pattern.' : 'Whether nearby communities show the same pattern (switch to Regions).';
   const A = { what: '', genuine: '', need: [], act: [] };
   if (st === 0) {
     A.what = `Testing and positivity are both within the expected range (${tests}; ${posTxt}).`;
@@ -252,12 +545,12 @@ function wording(u, w = u.weekly, t = state.week, h = u.h) {
     A.what = up ? `More tests than expected and positivity may be higher (${tests}; ${posTxt}). It is not yet clear which is driving the rise in detected cases.`
                 : `Positivity has been running above expected (${posTxt}; ${tests}). The evidence has passed the watch level but not the signal level.`;
     A.genuine = `Possibly. ${up ? 'Part of the rise in detected cases is explained by more testing.' : 'Testing volume is normal, so more testing does not explain it.'} About 1 in ${Math.round(1 / P.watch_alarm)} units reaches this level in a year by chance.`;
-    A.need.push('More valid tests over the next 2 to 4 weeks would settle it.', 'Whether nearby communities show the same pattern (switch to Regions).');
+    A.need.push('More valid tests over the next 2 to 4 weeks would settle it.', nearby);
     A.act.push('Increase surveillance: test more presentations with skin sores or sore throat.', 'Review again next week.');
   } else {
     A.what = `Positivity is well above expected after allowing for who was tested (${posTxt}; ${tests}). The evidence has passed the signal level.`;
     A.genuine = `Likely. More of the people tested are positive, which more testing alone does not cause.${up ? ' Testing is also up, so the rise in detected cases overstates the rise in infection.' : ''}${down ? ' Testing is below expected, so detected cases understate it.' : ''}`;
-    A.need.push('Whether presentations cluster by household, school or age group (not in this data).', 'Whether nearby communities show the same pattern (switch to Regions).');
+    A.need.push('Whether presentations cluster by household, school or age group (not in this data).', nearby);
     A.act.push('Refer for investigation by the public health unit together with the community-controlled health service.', 'Consider prioritising community outreach, led with the community.', 'Review testing supplies and staffing for the coming weeks.');
   }
   A.conf = `Positivity at least ${Math.round((P.rise - 1) * 100)}% above expected is ${conf} (probability ${pct(pr)}), from ${count(n8)} recent tests.`;
@@ -265,41 +558,225 @@ function wording(u, w = u.weekly, t = state.week, h = u.h) {
   A.need.unshift(`About ${u.tests_needed} valid tests in ${P.window} weeks are needed to tell a doubling from chance. The usual number here is about ${Math.round(mu8)}.`);
   return A;
 }
+const ulist = items => { const u = el('ul'); items.forEach(i => u.append(el('li', { text: i }))); return u; };
+const whereLine = u => [u.region_name, u.jurisdiction, 'population served about ' + (Math.round(u.pop / 100) * 100).toLocaleString(), u.tropical ? 'tropical zone' : null].filter(Boolean).join(' · ');
+function select(id) {
+  state.unit = id;
+  if (COMM[id]) { state.level = 'communities'; state.zoom = COMM[id].region; } else if (REG[id]) { state.level = 'regions'; state.zoom = null; }
+  renderSituation();
+}
 function renderSituation() {
-  const us = units(), t = state.week;
+  const us = units(), t = state.week, comm = state.level === 'communities';
+  if (!us.some(u => u.id === state.unit)) state.unit = null;
+  if (!comm || !REG[state.zoom]) state.zoom = null;
+  const u = us.find(x => x.id === state.unit) || null;
+  if (!u) state.evidence = false;
   $('#weekLabel').textContent = fmtDate(DATA.meta.weeks[t]);
-  const tiles = $('#tiles'); tiles.replaceChildren();
+  $('#week').value = t; $('#suppress').checked = state.suppress;
+  document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.level)));
+  document.querySelectorAll('#view button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.view)));
+  $('#mapTitle').textContent = `Status by ${comm ? 'community' : 'region'}, week of ${fmtDate(DATA.meta.weeks[t])}`;
+  const zr = REG[state.zoom];
+  $('#mapHint').textContent = !comm ? 'Select a region'
+    : zr ? `${zr.name}: select a community`
+    : 'One capsule per region, one shape per community. Select to zoom.';
+  $('#mapbox').classList.toggle('hide', state.view !== 'map'); $('#list').classList.toggle('hide', state.view !== 'list');
+  if (state.view === 'map') renderMap(); else renderList();
+  renderKey(); renderVerdict(u); renderEvidence(u); syncHash();
+}
+
+/* ---------- the map ---------- */
+const KLON = Math.cos(26 * Math.PI / 180) * 100;
+const proj = (lat, lon) => [(lon - 112) * KLON, (-9 - lat) * 100];
+const NATIONAL = [-90, -70, 3920, 3540];                         // x0, y0, x1, y1 in projected units
+const STATE_LABELS = [['WA', -25.4, 121.9], ['NT', -17.2, 131.1], ['SA', -30.0, 135.4], ['QLD', -23.6, 144.6], ['NSW', -32.9, 146.8], ['VIC', -37.0, 144.3], ['TAS', -42.1, 146.6]];
+const map = { bounds: NATIONAL.slice(), target: NATIONAL.slice(), items: [], labs: [], raf: 0, ready: false };
+const fit = (b, W, H) => { const s = Math.min(W / (b[2] - b[0]), H / (b[3] - b[1])), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; return { s, x0: cx - W / 2 / s, y0: cy - H / 2 / s, w: W / s, h: H / s }; };
+function regionBounds(r, W, H) {
+  const pts = r.members.map(id => proj(COMM[id].lat, COMM[id].lon)), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const mx = Math.min(130, W * 0.17), my = Math.min(84, H * 0.16);          // pixels kept clear on each side
+  const sc = Math.min(4, (W - 2 * mx) / Math.max(1, x1 - x0), (H - 2 * my) / Math.max(1, y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return [cx - W / 2 / sc, cy - H / 2 / sc, cx + W / 2 / sc, cy + H / 2 / sc];
+}
+// Markers that would touch are nudged apart by a few pixels, so every one stays separately visible and clickable at any map size.
+function spread(items) {
+  for (let n = 0; n < 80; n++) {
+    let moved = false;
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j], ox = (a.w + b.w) / 2 + 5 - Math.abs(a.px - b.px), oy = (a.h + b.h) / 2 + 5 - Math.abs(a.py - b.py);
+      if (ox <= 0 || oy <= 0) continue;
+      moved = true;
+      if (ox < oy) { const d = (a.px <= b.px ? -1 : 1) * ox / 2; a.px += d; b.px -= d; } else { const d = (a.py <= b.py ? -1 : 1) * oy / 2; a.py += d; b.py -= d; }
+    }
+    if (!moved) break;
+  }
+}
+const measure = (() => { const c = document.createElement('canvas').getContext('2d'); return t => { c.font = '600 12px system-ui, -apple-system, "Segoe UI", sans-serif'; return c.measureText(t).width + 4; }; })();
+function buildBase() {
+  const base = $('#base'), all = Object.values(GEO).map(g => g.d).join('');
+  Object.entries(GEO).forEach(([k, g]) => base.append(svg('path', { d: g.d, class: 'land', 'data-state': k })));
+  let gr = '';                                                   // one-degree grid, shown only when zoomed in, so an inland view is not a blank panel
+  for (let lon = 108; lon <= 158; lon++) gr += `M${(lon - 112) * KLON},-400V4000`;
+  for (let lat = -5; lat >= -48; lat--) gr += `M-600,${(-9 - lat) * 100}H4600`;
+  base.append(svg('path', { d: gr, class: 'grat' }));
+  const loc = $('#locator'), pad = 160; loc.setAttribute('viewBox', `${NATIONAL[0] - pad} ${NATIONAL[1] - pad} ${NATIONAL[2] - NATIONAL[0] + 2 * pad} ${NATIONAL[3] - NATIONAL[1] + 2 * pad}`);
+  loc.append(svg('path', { d: all }), svg('rect', { id: 'locbox', rx: 30 }));
+  STATE_LABELS.forEach(([name, lat, lon]) => { const n = el('span', { class: 'stlab', text: name }); $('#stlabs').append(n); const [X, Y] = proj(lat, lon); map.labs.push({ X, Y, node: n, w: measure(name) + 8, h: 16 }); });
+}
+const refocus = sel => { const n = $(sel); if (n) n.focus({ preventScroll: true }); };
+function unitTip(u) {
+  const t = state.week, w = u.weekly;
+  return [el('div', { class: 'h', text: u.region_name ? `${u.name} · ${u.region_name}` : u.name }), chip(w.status[t]),
+    el('div', { class: 'sub', style: 'margin-top:3px', text: `${count(w.n8[t])} valid tests in the last ${P.window} weeks, about ${Math.round(w.mu8[t])} expected` })];
+}
+function podTip(r, members) {
+  return [el('div', {}, el('b', { text: r.name })), el('div', { class: 'h', text: `${members.length} communities, alphabetical` }),
+    ...members.map(c => el('div', { class: 'trow' }, glyph(statusOf(c), 14), el('span', { text: c.name }), el('span', { class: 'sub', text: STATUS[statusOf(c)].label })))];
+}
+function attachTip(it) {
+  const box = $('#mapbox'), tip = $('#maptip');
+  const show = () => {
+    tip.replaceChildren(...it.tip()); tip.style.display = 'block';
+    const W = box.clientWidth, H = box.clientHeight, tw = tip.offsetWidth, th = tip.offsetHeight;
+    const x = Math.max(6, Math.min(W - tw - 6, it.cx - tw / 2)), above = it.cy - it.h / 2 - th - 10;
+    tip.style.left = x + 'px'; tip.style.top = (above > 6 ? above : Math.min(H - th - 6, it.cy + it.h / 2 + 10)) + 'px';
+  };
+  const hideTip = () => { tip.style.display = 'none'; };
+  it.node.addEventListener('pointerenter', show); it.node.addEventListener('focus', show);
+  it.node.addEventListener('pointerleave', hideTip); it.node.addEventListener('blur', hideTip);
+}
+function renderMap() {
+  const box = $('#mapbox'), W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+  if (!map.labs.length) buildBase();
+  map.W = W; map.H = H;
+  const comm = state.level === 'communities', zr = comm ? REG[state.zoom] : null, dimmed = code => state.filter != null && code !== state.filter;
+  const mkItem = (u, size = 26) => {
+    const [X, Y] = proj(u.lat, u.lon), st = statusOf(u), sel = state.unit === u.id;
+    const b = el('button', { type: 'button', 'data-id': u.id, class: 'mk' + (sel ? ' sel' : '') + (dimmed(st) ? ' dim' : ''), 'aria-label': `${u.name}: ${STATUS[st].label}. ${count(u.weekly.n8[state.week])} valid tests in the last ${P.window} weeks, about ${Math.round(u.weekly.mu8[state.week])} expected.`, 'aria-pressed': String(sel) }, glyph(st, size, { ring: true }));
+    b.style.width = b.style.height = size + 6 + 'px';
+    b.onclick = ev => { select(u.id); if (!ev.detail) refocus(`#markers [data-id="${u.id}"]`); };
+    return { type: 'mk', X, Y, w: size + 6 + (sel ? 8 : 0), h: size + 6 + (sel ? 8 : 0), label: u.name, node: b, tip: () => unitTip(u) };
+  };
+  const podItem = r => {
+    const members = r.members.map(id => COMM[id]).sort(byName), [X, Y] = proj(r.lat, r.lon), n = members.length;
+    const tally = STATUS.map((s, c) => [members.filter(m => statusOf(m) === c).length, s.label]).filter(v => v[0]).map(v => `${v[0]} ${v[1]}`).join(', ');
+    const b = el('button', { type: 'button', 'data-id': r.id, class: 'pod' + (members.some(m => m.id === state.unit) ? ' sel' : '') + (members.every(m => dimmed(statusOf(m))) ? ' dim' : ''), 'aria-label': `${r.name}, ${n} communities: ${tally}. Zoom in.` });
+    members.forEach(m => b.append(glyph(statusOf(m), 15, { icon: false, cls: dimmed(statusOf(m)) ? 'dim' : '' })));
+    b.onclick = ev => { state.zoom = r.id; renderSituation(); if (!ev.detail) refocus('#markers .mk'); };
+    return { type: 'pod', X, Y, w: n * 15 + (n - 1) * 3 + 14, h: 26, label: r.name, node: b, tip: () => podTip(r, members) };
+  };
+  const items = [];
+  DATA.regions.slice().sort(byName).forEach(r => {
+    if (!comm) items.push(mkItem(r));
+    else if (zr && r.id === zr.id) r.members.map(id => COMM[id]).sort(byName).forEach(c => items.push(mkItem(c, 30)));
+    else items.push(podItem(r));
+  });
+  // Label placement for the view being moved to: each label takes the first free side of its marker.
+  const target = zr ? regionBounds(zr, W, H) : NATIONAL, f = fit(target, W, H), hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  items.forEach(it => { it.px = (it.X - f.x0) * f.s; it.py = (it.Y - f.y0) * f.s; });
+  const on = it => it.px > -20 && it.px < W + 20 && it.py > -20 && it.py < H + 20;
+  spread(items.filter(on));
+  items.forEach(it => { it.ox = it.px - (it.X - f.x0) * f.s; it.oy = it.py - (it.Y - f.y0) * f.s; });
+  const mboxes = items.map(it => [it.px - it.w / 2 - 3, it.py - it.h / 2 - 3, it.px + it.w / 2 + 3, it.py + it.h / 2 + 3]);
+  $('#zoomout').classList.toggle('hide', !zr); $('#locator').classList.toggle('hide', !zr); box.classList.toggle('zoomed', !!zr);
+  const hintBox = $('.maptl').getBoundingClientRect();
+  const fixed = [[0, H - 44, Math.min(W, 470), H], [0, 0, hintBox.width + 16, hintBox.height + 16]].concat(zr ? [[W - 130, 0, W, 116]] : []);
+  const placed = [];
+  map.labs.forEach(l => { const px = (l.X - f.x0) * f.s, py = (l.Y - f.y0) * f.s, b = [px - l.w / 2, py - l.h / 2, px + l.w / 2, py + l.h / 2];
+    l.show = !mboxes.some(m => hit(b, m)) && !fixed.some(m => hit(b, m)); l.node.classList.toggle('hide', !l.show); if (l.show) placed.push(b); });
+  items.forEach((it, i) => {
+    const lw = measure(it.label), lh = 16, g = 4;
+    const cand = { r: [it.px + it.w / 2 + g, it.py - lh / 2], l: [it.px - it.w / 2 - g - lw, it.py - lh / 2], t: [it.px - lw / 2, it.py - it.h / 2 - g - lh], b: [it.px - lw / 2, it.py + it.h / 2 + g] };
+    let best = null, bestBad = Infinity;
+    for (const k of (it.type === 'pod' ? ['t', 'b', 'r', 'l'] : ['r', 'l', 'b', 't'])) {
+      const [x, y] = cand[k], b = [x - 1, y, x + lw + 1, y + lh];
+      let bad = 0; mboxes.forEach((m, j) => { if (j !== i && hit(b, m)) bad += 10; }); placed.forEach(p => { if (hit([b[0] - 12, b[1], b[2] + 12, b[3]], p)) bad += 10; }); fixed.forEach(p => { if (hit(b, p)) bad += 10; });
+      if (x < 4 || y < 4 || x + lw > W - 4 || y + lh > H - 4) bad += 6;
+      if (bad < bestBad) { bestBad = bad; best = k; }
+      if (!bad) break;
+    }
+    if (on(it)) { const [x, y] = cand[best]; placed.push([x - 1, y, x + lw + 1, y + lh]); }
+    it.node.append(el('span', { class: 'ml ' + best, text: it.label }));
+    attachTip(it);
+  });
+  $('#markers').replaceChildren(...items.map(it => it.node)); map.items = items; $('#maptip').style.display = 'none';
+  if (zr) { const lb = $('#locbox'); lb.setAttribute('x', f.x0); lb.setAttribute('y', f.y0); lb.setAttribute('width', f.w); lb.setAttribute('height', f.h); }
+  // Move the view. The first render and reduced-motion users jump; otherwise ease over about half a second.
+  const same = target.every((v, i) => Math.abs(v - map.target[i]) < 0.5), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  map.target = target.slice(); cancelAnimationFrame(map.raf);
+  if (!map.ready || reduce || same) { map.bounds = target.slice(); map.ready = true; layoutMap(); return; }
+  const from = map.bounds.slice(), t0 = performance.now(), mid = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]], A = mid(from), B = mid(target);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / 520), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    const w = A[2] * Math.pow(B[2] / A[2], e), h = A[3] * Math.pow(B[3] / A[3], e), cx = A[0] + (B[0] - A[0]) * e, cy = A[1] + (B[1] - A[1]) * e;
+    map.bounds = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]; layoutMap();
+    if (k < 1) map.raf = requestAnimationFrame(step);
+  };
+  map.raf = requestAnimationFrame(step);
+}
+function layoutMap() {
+  const box = $('#mapbox'), W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+  const f = fit(map.bounds, W, H);
+  $('#base').setAttribute('viewBox', `${f.x0} ${f.y0} ${f.w} ${f.h}`);
+  map.items.forEach(it => { it.cx = (it.X - f.x0) * f.s + it.ox; it.cy = (it.Y - f.y0) * f.s + it.oy; it.node.style.left = it.cx + 'px'; it.node.style.top = it.cy + 'px'; });
+  map.labs.forEach(l => { l.node.style.left = (l.X - f.x0) * f.s + 'px'; l.node.style.top = (l.Y - f.y0) * f.s + 'px'; });
+}
+
+/* ---------- the list: the same units and statuses without the map ---------- */
+function renderList() {
+  const list = $('#list'), us = units(), comm = state.level === 'communities'; list.replaceChildren();
+  const shown = us.filter(u => state.filter == null || statusOf(u) === state.filter);
+  const groups = comm ? [...new Set(shown.map(u => u.region_name))].sort() : [null];
+  list.append(el('div', { class: 'sub listnote', text: comm ? 'Listed alphabetically within region. Not a ranking.' : 'Listed alphabetically. Not a ranking.' }));
+  const cols = el('div', { class: 'list' });
+  groups.forEach(gname => {
+    const g = el('div', { class: 'grp' }); if (gname) g.append(el('h3', { text: gname }));
+    shown.filter(u => !gname || u.region_name === gname).sort(byName).forEach(u => {
+      const b = el('button', { type: 'button', class: 'unit', 'data-id': u.id, 'aria-current': String(state.unit === u.id) }, el('span', { text: u.name }), chip(statusOf(u), false));
+      b.title = STATUS[statusOf(u)].label;
+      b.onclick = ev => { select(u.id); if (!ev.detail) refocus(`#list [data-id="${u.id}"]`); };
+      g.append(b);
+    });
+    cols.append(g);
+  });
+  list.append(cols);
+  if (!shown.length) list.append(el('p', { class: 'sub', style: 'padding:8px', text: 'No units in this status this week.' }));
+}
+function renderKey() {
+  const key = $('#key'), us = units(); key.replaceChildren();
+  key.append(el('h3', { text: `${us.length} ${state.level}, week of ${fmtDate(DATA.meta.weeks[state.week])}`, style: 'margin:0 8px 6px' }));
   STATUS.forEach((s, code) => {
     const k = us.filter(u => statusOf(u) === code).length;
-    const b = el('button', { class: 'tile', 'aria-pressed': String(state.filter === code) }, el('div', { class: 'num', text: k }), chip(code));
+    const b = el('button', { type: 'button', class: 'keyrow' + (k ? '' : ' zero'), 'aria-pressed': String(state.filter === code) }, glyph(code, 22), el('span', { class: 'lab', text: s.label }), el('span', { class: 'num', text: k }));
     b.onclick = () => { state.filter = state.filter === code ? null : code; renderSituation(); };
-    tiles.append(b);
+    key.append(b);
   });
-  const list = $('#list'); list.replaceChildren();
-  list.append(el('div', { class: 'sub', style: 'padding:4px 8px', text: state.level === 'communities' ? 'Listed alphabetically within region. Not a ranking.' : 'Listed alphabetically. Not a ranking.' }));
-  const shown = us.filter(u => state.filter == null || statusOf(u) === state.filter);
-  const groups = state.level === 'communities' ? [...new Set(shown.map(u => u.region_name))].sort() : [null];
-  groups.forEach(gname => {
-    if (gname) list.append(el('h3', { text: gname }));
-    shown.filter(u => !gname || u.region_name === gname).sort((a, b) => a.name.localeCompare(b.name)).forEach(u => {
-      const b = el('button', { class: 'unit', 'aria-current': String(state.unit === u.id) }, el('span', { text: u.name }), chip(statusOf(u), false));
-      b.title = STATUS[statusOf(u)].label;
-      b.onclick = () => { state.unit = u.id; renderSituation(); };
-      list.append(b);
-    });
-  });
-  if (!shown.length) list.append(el('p', { class: 'sub', style: 'padding:8px', text: 'No units in this status this week.' }));
-  if (!us.some(u => u.id === state.unit)) state.unit = (shown[0] || us[0]).id;
-  renderDetail(us.find(u => u.id === state.unit));
+  key.append(el('div', { class: 'sub', style: 'margin:8px 8px 0', text: 'Select to highlight. Prompts for human review, not a ranking.' }));
 }
-function answers(A, st) {
-  const ul = items => { const u = el('ul'); items.forEach(i => u.append(el('li', { text: i }))); return u; };
-  return el('div', { class: 'answers' },
-    el('div', { class: 'q wide' }, el('div', { class: 'k', text: 'What is happening' }), el('div', {}, chip(st)), el('p', { text: A.what, style: 'margin-top:6px' })),
-    el('div', { class: 'q' }, el('div', { class: 'k', text: 'Is it likely a genuine increase in infection?' }), el('p', { text: A.genuine })),
-    el('div', { class: 'q' }, el('div', { class: 'k', text: 'How confident are we?' }), el('p', { text: A.conf }), el('p', { class: 'sub', text: A.power })),
-    el('div', { class: 'q' }, el('div', { class: 'k', text: 'What additional information is needed?' }), ul(A.need)),
-    el('div', { class: 'q' }, el('div', { class: 'k', text: 'What action should be considered? (for human review)' }), ul(A.act)));
+function renderVerdict(u) {
+  const v = $('#verdict'); v.replaceChildren();
+  if (!u) {
+    const comm = state.level === 'communities', box = el('div', { class: 'card empty' }, el('h2', { text: comm && !state.zoom ? 'Select a region, then a community' : comm ? 'Select a community' : 'Select a region' }), el('div', { class: 'sub', text: 'Each place is read on two channels:' }));
+    plane(box); v.append(box);
+    return;
+  }
+  const st = statusOf(u), w = u.weekly, t = state.week, n8 = w.n8[t], pr = w.p_rise[t];
+  const pts = ratioPts(w, t - 11, t), cur = pts.length && pts[pts.length - 1].i === t, pe = n8 ? w.e8[t] / n8 : 0, iv = cur && pe ? interval(w.y8[t], n8).map(x => x / pe) : null;
+  const ph = el('div', { class: 'vplane' });
+  plane(ph, { paths: [{ pts, color: 'var(--ink2)', width: 1.5, end: cur ? st : null, whisker: iv }], label: `${u.name} on the two-channel plane over the last 12 weeks. ${STATUS[st].label}.` });
+  const meter = (k, frac, color, val) => el('div', { class: 'meter' }, el('span', { class: 'mlab', text: k }), el('span', { class: 'track' }, el('i', { style: `width:${Math.round(clamp(frac, 0, 1) * 100)}%;background:${color}` })), el('b', { text: val }));
+  const btn = el('button', { type: 'button', class: 'evbtn', id: 'evbtn', 'aria-expanded': String(state.evidence), 'aria-controls': 'evidence' }, el('span', { text: state.evidence ? 'Hide evidence' : 'Show evidence' }), el('span', { class: 'car', text: '▼', 'aria-hidden': 'true' }));
+  btn.onclick = () => { state.evidence = !state.evidence; renderSituation(); $('#evbtn').focus({ preventScroll: true }); if (state.evidence) $('#evidence').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  v.append(el('div', { class: 'card verdict' },
+    el('div', { class: 'vhead' }, el('div', {}, el('h2', { text: u.name }), el('div', { class: 'sub', text: whereLine(u) }))),
+    el('div', { class: 'vstatus', style: `box-shadow: inset 4px 0 0 ${STATUS[st].color}` }, glyph(st, 34), el('div', {}, el('div', { text: STATUS[st].label }), el('div', { class: 'sub', style: 'font-weight:400', text: 'Week of ' + fmtDate(DATA.meta.weeks[t]) }))),
+    ph,
+    el('div', { class: 'meters' },
+      meter('Real rise?', pr, 'var(--alt)', pct(pr) + ' likely'),
+      meter('Enough tests?', n8 / u.tests_needed, 'var(--obs)', `${count(n8)} of ${u.tests_needed} needed`)),
+    el('div', { class: 'acts' }, el('span', { class: 'k', text: 'Consider (human review)' }), ...ACT[st].map(a => el('span', { class: 'act', text: a }))),
+    btn));
 }
 function evidenceCharts(host, w, h, labels, marker, band) {
   const mk = (title, s, lim, extra) => {
@@ -310,15 +787,27 @@ function evidenceCharts(host, w, h, labels, marker, band) {
   mk('Testing above expected', w.s_up, h.up);
   mk('Testing below expected', w.s_down, h.down);
 }
-function renderDetail(u) {
-  const d = $('#detail'); d.replaceChildren();
+// The rest of the six questions and all the supporting charts, behind "Show evidence".
+function answers(A, st, where) {
+  return el('div', { class: 'answers' },
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'What is happening' }), el('div', {}, chip(st)), el('p', { text: A.what, style: 'margin-top:6px' })),
+    where || null,
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'Is it likely a genuine increase in infection?' }), el('p', { text: A.genuine })),
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'How confident are we?' }), el('p', { text: A.conf }), el('p', { class: 'sub', text: A.power })),
+    el('div', { class: 'q' }, el('div', { class: 'k', text: 'What additional information is needed?' }), ulist(A.need)),
+    el('div', { class: 'q' + (where ? '' : ' wide') }, el('div', { class: 'k', text: 'What action should be considered? (for human review)' }), ulist(A.act)));
+}
+function renderEvidence(u) {
+  const d = $('#evidence'); d.replaceChildren();
+  if (!u || !state.evidence) return;
   const t = state.week, st = statusOf(u), A = wording(u);
-  const head = el('div', { class: 'card' },
-    el('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:8px' },
-      el('div', {}, el('h2', { text: u.name, style: 'margin:0' }), el('div', { class: 'sub', text: (u.region_name ? u.region_name + ' · ' : '') + 'population served about ' + (Math.round(u.pop / 100) * 100).toLocaleString() + (u.tropical ? ' · tropical zone' : '') })),
-      el('span', { class: 'tag', text: 'Week of ' + fmtDate(DATA.meta.weeks[t]) })),
-    answers(A, st));
-  d.append(head);
+  const where = el('div', { class: 'q' }, el('div', { class: 'k', text: 'Where' }), el('p', { text: whereLine(u) }));
+  if (COMM[u.id]) { const b = el('button', { type: 'button', class: 'link', text: u.region_name }); b.onclick = () => select(u.region); where.append(el('p', {}, 'Read together with its region: ', b, '.')); }
+  else { const p = el('p', {}, 'Communities in this region: '); u.members.map(id => COMM[id]).sort(byName).forEach((c, i) => { const b = el('button', { type: 'button', class: 'link', text: c.name }); b.onclick = () => select(c.id); p.append(i ? ', ' : '', b); }); p.append('.'); where.append(p); }
+  where.append(el('p', { class: 'sub', text: 'Shown on the map. The location is approximate and synthetic.' }));
+  d.append(el('div', { class: 'card' },
+    el('div', { class: 'row between', style: 'margin-bottom:10px' }, el('h2', { text: 'Evidence: ' + u.name, style: 'margin:0' }), el('span', { class: 'tag', text: 'Week of ' + fmtDate(DATA.meta.weeks[t]) })),
+    answers(A, st, where)));
   const mi = DATA.meta.months.indexOf(DATA.meta.weeks[t].slice(0, 7)), keep = mi + 1;
   const months = DATA.meta.months.slice(0, keep), ml = months.map(fmtMonth), M = u.monthly;
   const c1 = el('div'), c2 = el('div');
@@ -350,63 +839,138 @@ function renderDetail(u) {
   }
 }
 
-/* ---------- Scenario test ---------- */
-function renderScenario() {
-  const root = $('#tab-scenario'), D = DATA.demo; root.replaceChildren();
-  const sc = D.scenarios.find(s => s.key === state.scenario), T = sc.n.length;
-  const pick = el('div', { class: 'seg', style: 'flex-wrap:wrap' });
-  D.scenarios.forEach(s => { const b = el('button', { 'aria-pressed': String(s.key === state.scenario), text: s.label }); b.onclick = () => { state.scenario = s.key; renderScenario(); }; pick.append(b); });
-  root.append(el('div', { class: 'card' }, el('div', { class: 'row', style: 'margin-bottom:6px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('h2', { text: 'What each method says when we know the truth', style: 'margin:0' })),
-    el('p', { class: 'sub', text: `The provided data contains no outbreaks, so each scenario is applied on top of one large community's real 2025 series (${D.community}) for the shaded weeks. Same random seed for every scenario; this is one example, the rates are on the next tab.` }), pick));
-  const wl = DATA.meta.weeks.map(s => fmtDate(s).replace(/ \d{4}$/, '')), band = { from: D.start, to: D.start + sc.duration };
+/* ---------- Does it work? One place, two scenarios side by side ---------- */
+const demoData = () => state.demoLevel === 'region' && DATA.demo_region ? DATA.demo_region : DATA.demo;
+const demoIsRegion = D => (D.level || (REG[D.id] ? 'region' : 'community')) === 'region';
+const weekLabels = () => DATA.meta.weeks.map(s => fmtDate(s).replace(/ \d{4}$/, ''));
+const TRUTH = { none: 'Nothing changed', testing: 'Only testing changed', outbreak: 'Infection doubled', coverage: 'Only coverage changed' };
+function statusStrip(sc, band, wl) {
+  const strip = el('div', { class: 'strip', role: 'img' }), runs = [];
+  sc.status.forEach((c, i) => {
+    const s = el('span', { class: 's' + c + (i >= band.from && i < band.to ? '' : ' out'), style: `background:${STATUS[c].color}` }); s.title = `${wl[i]}: ${STATUS[c].label}`; strip.append(s);
+    const last = runs[runs.length - 1]; if (last && last.c === c) last.to = i; else runs.push({ c, from: i, to: i });
+  });
+  strip.setAttribute('aria-label', 'Two-channel status week by week. ' + runs.map(r => `${wl[r.from]}${r.to > r.from ? ' to ' + wl[r.to] : ''}: ${STATUS[r.c].label}`).join('; '));
+  return strip;
+}
+const stripLegend = codes => { const lg = el('div', { class: 'legend' }); codes.forEach(c => lg.append(el('span', {}, el('i', { class: 'k' + c, style: `background:${STATUS[c].color}` }), STATUS[c].label))); return lg; };
+function renderProof() {
+  const root = $('#tab-proof'); root.replaceChildren();
+  const D = demoData(), isRegion = demoIsRegion(D), E = DATA.evaluation, wl = weekLabels();
+  const pairKeys = ['testing_surge', 'outbreak_more'], pair = pairKeys.map(k => D.scenarios.find(s => s.key === k));
+  const lvl = el('div', { class: 'seg', role: 'group', 'aria-label': 'Example shown' });
+  [['region', 'Whole region'], ['community', 'Single community']].forEach(([k, lb]) => {
+    if (k === 'region' && !DATA.demo_region) return;
+    const b = el('button', { type: 'button', 'aria-pressed': String((isRegion ? 'region' : 'community') === k), text: lb }); b.onclick = () => { state.demoLevel = k; renderProof(); }; lvl.append(b);
+  });
+  const yMax = (() => { const m = Math.max(...pair.flatMap(s => [...s.n, ...s.mu])) * 1.08, raw = m / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= raw); return Math.ceil(m / step) * step; })();
+  const alarm = (i, sc) => i == null ? { on: false, text: '' } : { on: true, text: i < D.start ? `in week ${i + 1}, before anything changed` : i < D.start + sc.duration ? `${i - D.start + 1} ${i === D.start ? 'week' : 'weeks'} in` : 'after the window' };
+  const endOf = sc => Math.min(sc.n.length - 1, D.start + sc.duration - 1);
+  const pane = sc => {
+    const band = { from: D.start, to: D.start + sc.duration }, c = el('div'), a = alarm(sc.count_cusum, sc);
+    const win = sc.status.slice(band.from, band.to), last = sc.status[endOf(sc)], weeksAt = code => `${win.filter(v => v === code).length} of ${win.length} weeks`;
+    const said = [el('div', { class: 'said' }, chip(last, true, 22), el('span', { class: 'sub', text: weeksAt(last) }))];
+    [...new Set(win)].filter(v => v !== 0 && v !== last).forEach(code => said.push(el('div', { class: 'said also' }, el('span', { class: 'sub', text: 'Also:' }), chip(code), el('span', { class: 'sub', text: weeksAt(code) }))));
+    const p = el('div', { class: 'pane' },
+      el('h3', { text: sc.label }),
+      el('div', { class: 'truth' }, el('span', { class: 'tag', text: 'Truth' }), el('b', { text: TRUTH[sc.truth] }), el('span', { class: 'sub', text: 'Tests per week, status underneath' })), c,
+      el('div', { class: 'says' },
+        el('div', { class: 'who', text: 'A count alarm says' }),
+        el('div', { class: 'what' }, el('div', { class: 'said' }, el('span', { class: 'pill' + (a.on ? '' : ' off'), text: a.on ? 'Outbreak alarm' : 'No alarm' }), el('span', { class: 'txt', text: a.text })), el('div', { class: 'sub', text: 'CUSUM on the count of positive results' })),
+        el('div', { class: 'who', text: 'The two-channel method says' }),
+        el('div', { class: 'what' }, ...said)));
+    chart(c, { labels: wl, band, xName: 'Week', yMax, height: 164, width: 440, title: `Valid tests per week, ${sc.label}`,
+      series: [{ name: 'Tests done', type: 'bar', values: sc.n, color: 'var(--obs)', fmt: v => v }, { name: 'Expected', type: 'line', values: sc.mu, color: 'var(--exp)', fmt: v => v.toFixed(1) }],
+      flags: [{ at: sc.count_cusum, label: 'Count alarm' }], below: statusStrip(sc, band, wl) });
+    return p;
+  };
+  const R = k => E.region.rows.find(r => r.scenario === k), ts = R('testing_surge'), om = R('outbreak_more');
+  const bandName = Object.keys(E.bands).find(b => b === 'Under 3,000 people') || Object.keys(E.bands)[0];
+  const g1 = E.power_grid.find(g => g.multiplier === 1 && g.k === 2), g4 = E.power_grid.find(g => g.multiplier === 4 && g.k === 2);
+  const val = (v, cap) => el('span', {}, v, cap ? el('small', { text: cap }) : null), arrow = () => el('span', { class: 'arrow', text: '→', 'aria-hidden': 'true' });
+  const nums = el('div', { class: 'nums' },
+    el('div', { class: 'numt hero' }, el('div', { class: 'big' }, val(pct(ts.count_cusum.signal), 'count alarm'), arrow(), val(pct(ts.two_channel.signal), 'ours')),
+      el('div', { class: 'lab', text: 'False outbreak alarms when only testing doubles' }), el('div', { class: 'sub', text: 'Region, 12 weeks' })),
+    el('div', { class: 'numt' }, el('div', { class: 'big' }, val(pct(om.two_channel.signal)), el('span', { class: 'unit2', text: `in ${om.two_channel.median_delay_weeks} weeks` })),
+      el('div', { class: 'lab', text: 'Real doublings flagged' }), el('div', { class: 'sub', text: 'Region, median weeks to signal' })),
+    el('div', { class: 'numt' }, el('div', { class: 'big' }, val(pct(g1.power[bandName]), 'today'), arrow(), val(pct(g4.power[bandName]), '4× testing')),
+      el('div', { class: 'lab', text: 'Doubling caught in one small community' }), el('div', { class: 'sub', text: `${bandName}, 12 weeks` })));
+  const [a0, a1] = pair.map(s => alarm(s.count_cusum, s).on), [e0, e1] = pair.map(s => STATUS[s.status[endOf(s)]].label);
+  const take = a0 && a1 && e0 !== e1 ? 'Same count alarm. Different truth.'
+    : (a0 && a1 ? 'A count alarm fires in both. ' : a0 || a1 ? `A count alarm fires in ${a0 ? 'the first' : 'the second'} only. ` : 'A count alarm fires in neither. ') + (e0 !== e1 ? `The two-channel method tells them apart.` : `The two-channel method ends both on "${e0}".`);
+  const track = (sc, color, label, side) => { const pts = ratioPts(sc, D.start - 1, endOf(sc), wl); return { pts, color, label, side, end: sc.status[endOf(sc)], bell: pts.findIndex(d => d.i === sc.count_cusum) }; };
+  const ph = el('div', { class: 'pane planebox' });
+  plane(ph, { width: 760, height: 330, x: [0.4, 3], y: [0.62, 2.1], iso: true, paths: [track(pair[0], 'var(--st-testing)', 'Only testing doubled', 'below'), track(pair[1], 'var(--st-outbreak)', 'Infection doubled', 'above')],
+    label: `Two simulated scenarios in ${D.community} on the two-channel plane. When only testing doubles the path moves right and ends on ${e0}. When infection doubles the path moves up and ends on ${e1}. A count alarm fires on both.` });
+  ph.append(el('div', { class: 'pleg' }, el('span', {}, el('i'), 'Count alarm fires'), el('span', {}, el('i', { class: 'dash' }), ' Same number of positives along this line'), el('span', { text: 'Each dot is one week (8-week window)' })));
+  root.append(el('div', { class: 'card' },
+    el('div', { class: 'row between', style: 'align-items:flex-start' },
+      el('div', { style: 'flex:1;min-width:280px' }, el('h2', { class: 'takeaway', text: take }),
+        el('div', { class: 'row', style: 'gap:8px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('span', { class: 'sub', text: `${D.community}, same weeks, two truths` }))), lvl),
+    el('div', { class: 'top' }, ph, nums),
+    el('div', { style: 'margin-top:14px' }, stripLegend([0, 1, 2, 3, 4])),
+    el('div', { class: 'cmp' }, pane(pair[0]), pane(pair[1])),
+    el('p', { class: 'sub', style: 'margin:12px 2px 0', text: `Injected into ${D.community}'s real 2025 data for the shaded weeks. One example, same seed; rates are in the three figures.` })));
+  const ex = el('details', { class: 'card explore' }, el('summary', { text: `All ${D.scenarios.length} scenarios, one at a time` })), body = el('div');
+  ex.open = state.explore; ex.append(body);
+  ex.addEventListener('toggle', () => { state.explore = ex.open; if (ex.open && !body.childNodes.length) renderExplorer(body, D); syncHash(); });
+  root.append(ex);
+  if (state.explore) renderExplorer(body, D);
+  syncHash();
+}
+function renderExplorer(root, D) {
+  root.replaceChildren();
+  if (!D.scenarios.some(s => s.key === state.scenario)) state.scenario = D.scenarios[0].key;
+  const sc = D.scenarios.find(s => s.key === state.scenario), T = sc.n.length, isRegion = demoIsRegion(D);
+  const pick = el('div', { class: 'seg picker' });
+  D.scenarios.forEach(s => { const b = el('button', { type: 'button', 'aria-pressed': String(s.key === state.scenario), text: s.label }); b.onclick = () => { state.scenario = s.key; renderExplorer(root, D); syncHash(); }; pick.append(b); });
+  root.append(el('div', { style: 'margin-bottom:14px' }, el('div', { class: 'row', style: 'margin-bottom:6px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('h2', { text: 'What each method says when we know the truth', style: 'margin:0' })),
+    el('p', { class: 'sub', text: `Each scenario is applied on top of the real 2025 series of ${D.community} for the shaded weeks. Same random seed for every scenario; this is one example, the rates are under Evidence and methods.` }), pick));
+  const wl = weekLabels(), band = { from: D.start, to: D.start + sc.duration };
   const end = Math.min(T - 1, D.start + sc.duration - 1);
   const seen = [...new Set(sc.status.slice(D.start, D.start + sc.duration))].sort();
-  const truth = { none: 'Nothing changed', testing: 'Only testing changed', outbreak: 'Infection doubled', coverage: 'Only coverage changed' }[sc.truth];
-  const when = i => i == null ? 'No alarm' : (i < D.start ? `Alarm in week ${i + 1}, before anything changed` : i < D.start + sc.duration ? `Alarm ${i - D.start + 1} weeks in` : 'Alarm after the window');
-  const fake = { ...D, weekly: sc, power: DATA.communities.find(c => c.id === D.id).power, tests_needed: DATA.communities.find(c => c.id === D.id).tests_needed };
-  const keep = state.suppress; state.suppress = false;
-  const A = wording(fake, sc, end, D.h); state.suppress = keep;
-  const verdict = el('div', { class: 'stat' },
-    el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Truth' }), el('div', { class: 'v', style: 'font-size:18px', text: truth }), el('div', { class: 'sub', text: sc.note })),
+  const when = i => i == null ? 'No alarm' : (i < D.start ? `Alarm in week ${i + 1}, before anything changed` : i < D.start + sc.duration ? `Alarm ${i - D.start + 1} ${i === D.start ? 'week' : 'weeks'} in` : 'Alarm after the window');
+  const src = isRegion ? REG[D.id] : COMM[D.id];
+  const fake = { ...D, weekly: sc, power: D.power ?? (src && src.power), tests_needed: D.tests_needed ?? (src && src.tests_needed) };
+  const A = withState({ suppress: false, level: isRegion ? 'regions' : 'communities' }, () => wording(fake, sc, end, D.h));
+  root.append(el('div', { class: 'stat' },
+    el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Truth' }), el('div', { class: 'v', style: 'font-size:18px', text: TRUTH[sc.truth] }), el('div', { class: 'sub', text: sc.note })),
     el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Count rule: 4-week positives above mean + 2 SD' }), el('div', { class: 'v', style: 'font-size:18px', text: when(sc.count_threshold) })),
     el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Count CUSUM on positives' }), el('div', { class: 'v', style: 'font-size:18px', text: when(sc.count_cusum) })),
-    el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Two-channel status during the window' }), ...seen.map(c => el('div', {}, chip(c)))));
-  root.append(verdict);
-  const c1 = el('div'), c2 = el('div'), strip = el('div', { class: 'strip' });
-  sc.status.forEach((c, i) => { const s = el('span', { style: `background:${STATUS[c].color};opacity:${i >= band.from && i < band.to ? 1 : 0.55}` }); s.title = `${wl[i]}: ${STATUS[c].label}`; strip.append(s); });
-  const lg = el('div', { class: 'legend' }); STATUS.forEach((s, c) => lg.append(el('span', {}, el('i', { style: `background:${s.color}` }), s.label)));
-  root.append(el('div', { class: 'card' }, el('div', { class: 'charts' },
-    el('div', {}, el('h3', { text: 'Valid tests per week' }), c1),
-    el('div', {}, el('h3', { text: 'Positive results, 4-week total (what a count rule watches)' }), c2)),
-    el('h3', { text: 'Two-channel status, week by week', style: 'margin-top:10px' }), lg, strip));
-  chart(c1, { labels: wl, band, xName: 'Week', series: [{ name: 'Tests done', type: 'bar', values: sc.n, color: 'var(--obs)', fmt: v => v }, { name: 'Expected', type: 'line', values: sc.mu, color: 'var(--exp)', fmt: v => v.toFixed(1) }] });
+    el('div', { class: 'card' }, el('div', { class: 'sub', text: 'Two-channel status during the window' }), ...seen.map(c => el('div', { style: 'margin-top:3px' }, chip(c))))));
+  const c1 = el('div'), c2 = el('div'), b1 = el('div'), b2 = el('div');
+  root.append(el('div', { class: 'charts', style: 'margin-bottom:14px' },
+    el('div', {}, el('h3', { text: 'Valid tests per week, with the two-channel status for each week underneath' }), c1, b1),
+    el('div', {}, el('h3', { text: 'Positive results, 4-week total (what a count rule watches)' }), c2, b2)));
+  chart(c1, { labels: wl, band, xName: 'Week', below: statusStrip(sc, band, wl), series: [{ name: 'Tests done', type: 'bar', values: sc.n, color: 'var(--obs)', fmt: v => v }, { name: 'Expected', type: 'line', values: sc.mu, color: 'var(--exp)', fmt: v => v.toFixed(1) }] });
   chart(c2, { labels: wl, band, xName: 'Week', series: [{ name: 'Positives in 4 weeks', type: 'line', values: sc.pos4, color: 'var(--obs)', fmt: v => v }], hlines: [{ y: D.count_limit ?? sc.count_limit, label: 'Count rule alarm level', color: 'var(--st-outbreak)' }] });
+  b1.append(stripLegend([0, 1, 2, 3, 4]));
   const ev = el('div', { class: 'charts3' });
-  root.append(el('div', { class: 'card' }, el('h2', { text: 'Why the two-channel method reads it that way' }), ev));
+  root.append(el('h2', { text: 'Why the two-channel method reads it that way' }), ev);
   evidenceCharts(ev, sc, D.h, wl, end, band);
-  root.append(el('div', { class: 'card' }, el('h2', { text: 'What the reviewer would see in the last week of the window' }), answers(A, sc.status[end])));
+  root.append(el('h2', { text: 'What the reviewer would see in the last week of the window', style: 'margin-top:16px' }), answers(A, sc.status[end]));
 }
 
-/* ---------- Evaluation ---------- */
-function renderEvaluation() {
-  const root = $('#tab-evaluation'), E = DATA.evaluation, F = DATA.forecast; root.replaceChildren();
+/* ---------- Evidence and methods: how well it works ---------- */
+function renderEvaluation(root) {
+  const E = DATA.evaluation, F = DATA.forecast;
   const row = k => E.community.rows.find(r => r.scenario === k), rrow = k => E.region.rows.find(r => r.scenario === k);
   const tile = (v, label, sub) => el('div', { class: 'card' }, el('div', { class: 'v', text: v }), el('div', { text: label }), el('div', { class: 'sub', text: sub }));
-  root.append(el('div', { class: 'row', style: 'margin-bottom:8px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('span', { class: 'sub', text: `Sensitivity and lead time come from ${E.community.reps.toLocaleString()} simulated years per community, because the provided data has no outbreaks to find. False signals are also checked on the real 2025 data below.` })));
+  root.append(el('div', { class: 'row', style: 'margin-bottom:10px' }, el('span', { class: 'tag sim', text: 'Simulated' }), el('span', { class: 'sub', style: 'flex:1;min-width:260px', text: `Sensitivity and lead time come from ${E.community.reps.toLocaleString()} simulated years per community, because the provided data has no outbreaks to find. False signals are also checked on the real 2025 data below.` })));
   root.append(el('div', { class: 'stat' },
     tile(`${pct(row('testing_surge').count_threshold.signal)} → ${pct(row('testing_surge').two_channel.signal)}`, 'False outbreak alarms when only testing doubles', 'Count rule vs two-channel, community level'),
     tile(pct(rrow('testing_surge').labels['More testing, positivity stable']), 'Testing surges correctly labelled as more testing', 'Region level'),
     tile(`${pct(rrow('outbreak_more').two_channel.signal)} in ${rrow('outbreak_more').two_channel.median_delay_weeks} wk`, 'Region-wide doubling flagged as potential outbreak', 'Within 12 weeks; median weeks to signal'),
     tile(pct(row('outbreak_flat').two_channel.signal), 'Same doubling flagged in a single community', 'Current testing rate is too low. See the table below.')));
   const lvl = el('div', { class: 'seg' });
-  [['community', 'Single community'], ['region', 'Whole region']].forEach(([k, lb]) => { const b = el('button', { 'aria-pressed': String(state.evalLevel === k), text: lb }); b.onclick = () => { state.evalLevel = k; renderEvaluation(); }; lvl.append(b); });
+  [['community', 'Single community'], ['region', 'Whole region']].forEach(([k, lb]) => { const b = el('button', { type: 'button', 'aria-pressed': String(state.evalLevel === k), text: lb }); b.onclick = () => { state.evalLevel = k; renderMethods(); }; lvl.append(b); });
   const tb = el('table');
   tb.append(el('tr', {}, el('th', { text: 'Scenario (12 weeks)' }), el('th', { class: 'n', text: 'Count rule alarms' }), el('th', { class: 'n', text: 'Count CUSUM alarms' }), el('th', { class: 'n', text: 'Two-channel: potential outbreak' }), el('th', { class: 'n', text: 'Median weeks to signal' }), el('th', { class: 'n', text: 'Two-channel: watch level reached' }), el('th', { class: 'n', text: 'Labelled more testing' }), el('th', { class: 'n', text: 'Labelled insufficient coverage' })));
   E[state.evalLevel].rows.forEach(r => tb.append(el('tr', {}, el('td', {}, el('div', { text: r.label }), el('div', { class: 'sub', text: r.note })),
     el('td', { class: 'n', text: pct(r.count_threshold.signal) }), el('td', { class: 'n', text: pct(r.count_cusum.signal) }), el('td', { class: 'n', text: pct(r.two_channel.signal) }),
     el('td', { class: 'n', text: r.two_channel.signal >= 0.1 ? (r.two_channel.median_delay_weeks ?? '–') : '–' }), el('td', { class: 'n', text: pct(r.labels['Increasing observed burden']) }),
     el('td', { class: 'n', text: pct(r.labels['More testing, positivity stable']) }), el('td', { class: 'n', text: pct(r.labels['Insufficient surveillance coverage']) }))));
-  root.append(el('div', { class: 'card' }, el('div', { class: 'row', style: 'justify-content:space-between;margin-bottom:6px' }, el('h2', { text: 'Stress tests: share of simulated runs in which each method signalled', style: 'margin:0' }), lvl),
+  root.append(el('div', { class: 'card' }, el('div', { class: 'row between', style: 'margin-bottom:6px' }, el('h2', { text: 'Stress tests: share of simulated runs in which each method signalled', style: 'margin:0' }), lvl),
     el('div', { class: 'scroll' }, tb),
     el('p', { class: 'sub', style: 'margin-top:8px', text: 'The first row is a full year with no change, so it shows false signals per year. The count rule is the common "4-week count above mean + 2 SD". The count CUSUM is tuned to the same false-signal rate as the two-channel method. A count method cannot separate a testing surge from an outbreak: its alarm rates for the two are almost the same.' })));
   const pg = el('table'), bands = Object.keys(E.bands);
@@ -428,9 +992,9 @@ function renderEvaluation() {
     el('p', { class: 'sub', style: 'margin-top:8px', text: 'The seasonal Poisson model beats every simple baseline and beats gradient boosting, so the simpler, explainable model is the one used.' })));
 }
 
-/* ---------- Burden and limits ---------- */
-function renderBurden() {
-  const root = $('#tab-burden'), B = DATA.burden, X = DATA.context, a = B.accuracy; root.replaceChildren();
+/* ---------- Evidence and methods: burden and limits ---------- */
+function renderBurden(root) {
+  const B = DATA.burden, X = DATA.context, a = B.accuracy;
   const ci = v => `${(v[0] * 100).toFixed(1)}% (${(v[1] * 100).toFixed(1)} to ${(v[2] * 100).toFixed(1)})`;
   const t1 = el('table'); t1.append(el('tr', {}, el('th', { text: 'Presentation' }), el('th', { class: 'n', text: 'PoCT tests' }), el('th', { class: 'n', text: 'PoCT positive, as observed' }), el('th', { class: 'n', text: 'PoCT positive, corrected for test error' }), el('th', { class: 'n', text: 'Culture positive' })));
   B.positivity.forEach(r => t1.append(el('tr', {}, el('td', { text: r.group }), el('td', { class: 'n', text: r.poct_tests.toLocaleString() }), el('td', { class: 'n', text: ci(r.poct_observed) }), el('td', { class: 'n', text: ci(r.poct_adjusted) }), el('td', { class: 'n', text: ci(r.culture_observed) }))));
@@ -456,13 +1020,13 @@ function renderBurden() {
     el('div', { class: 'scroll' }, t3),
     el('div', { class: 'note', text: `A reporting change in the ARF register shows the same trap this system is built for. When notification started in ${rc.year} in ${rc.regions.length} regions, recorded ARF there went from ${rc.affected[0]} to ${rc.affected[1]} over three years (x${rc.affected_ratio}), against x${rc.other_ratio} elsewhere. More recorded cases, from better recording.` })));
   const lim = ['The data is synthetic. Every number here describes the generator, not a real place.', 'True infection burden is not identifiable. Only positivity among people tested and a floor on detected infections are.', 'Sensitivity and lead time are simulated. The simulation assumes an outbreak raises the odds of a positive test; real outbreaks may look different.', 'A single community tests too few people for timely detection at current rates. Region-level pooling assumes neighbouring communities move together.', 'No environmental data. The seasonal pattern is calendar only.', 'Positivity is among people who presented with a suspected infection. It is not prevalence in the community.', 'Statuses are prompts for human review. The system does not diagnose, triage or recommend treatment, and does not score or rank communities.', 'Community-level views belong with the community-controlled health service and the public health unit. Counts under 5 are hidden by default.'];
-  const ul = el('ul'); lim.forEach(s => ul.append(el('li', { text: s })));
+  const ul = el('ul', { style: 'margin:0;padding-left:20px' }); lim.forEach(s => ul.append(el('li', { text: s, style: 'padding:2px 0' })));
   root.append(el('div', { class: 'card' }, el('h2', { text: 'Limits' }), ul));
 }
 
-/* ---------- Data quality ---------- */
-function renderQuality() {
-  const root = $('#tab-quality'), b = DATA.baseline; root.replaceChildren();
+/* ---------- Evidence and methods: data quality ---------- */
+function renderQuality(root) {
+  const b = DATA.baseline;
   const tb = el('table'); tb.append(el('tr', {}, el('th', { text: 'Check' }), el('th', { class: 'n', text: 'Result' }), el('th', { text: 'What it means' })));
   const mark = { ok: '✓ ', warn: '! ', info: '' };
   DATA.qa.forEach(q => tb.append(el('tr', {}, el('td', { text: mark[q.level] + q.check }), el('td', { class: 'n', text: typeof q.value === 'number' ? q.value.toLocaleString() : q.value }), el('td', { class: 'sub', text: q.note }))));
@@ -475,27 +1039,92 @@ function renderQuality() {
   root.append(el('div', { class: 'card' }, el('h2', { text: 'What the baseline learned' }), t2,
     el('p', { class: 'sub', style: 'margin-top:8px', text: 'Community rates are partially pooled: a community is pulled toward the network value in proportion to how little data it has. Here the data shows no community differences beyond chance, so every community takes the network value. With real data the same code keeps genuine differences.' })));
 }
+const METHODS = [['evaluation', 'How well it works', renderEvaluation], ['burden', 'Burden and limits', renderBurden], ['quality', 'Data quality', renderQuality]];
+function renderMethods() {
+  const root = $('#tab-methods'); root.replaceChildren();
+  const seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Section' });
+  METHODS.forEach(([k, lb]) => { const b = el('button', { type: 'button', 'aria-pressed': String(state.method === k), text: lb }); b.onclick = () => { state.method = k; renderMethods(); }; seg.append(b); });
+  root.append(el('div', { class: 'row controls' }, seg, el('span', { class: 'sub', text: 'The full tables, the limits and the data checks behind the first two views.' })));
+  const body = el('div'); root.append(body);
+  (METHODS.find(m => m[0] === state.method) || METHODS[0])[2](body);
+  syncHash();
+}
 
 /* ---------- wiring ---------- */
-const TABS = [['situation', 'Situation', renderSituation], ['scenario', 'Scenario test', renderScenario], ['evaluation', 'How well it works', renderEvaluation], ['burden', 'Burden and limits', renderBurden], ['quality', 'Data quality', renderQuality]];
+const TABS = [['situation', 'This week', renderSituation], ['proof', 'Does it work?', renderProof], ['methods', 'Evidence and methods', renderMethods]];
 function showTab(id) {
+  state.tab = id;
   TABS.forEach(([k, , fn]) => { $('#tab-' + k).classList.toggle('hide', k !== id); if (k === id) fn(); });
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === id)));
 }
-TABS.forEach(([k, label]) => { const b = el('button', { role: 'tab', 'data-k': k, text: label }); b.onclick = () => showTab(k); $('#tabs').append(b); });
+/* Deep links. The first part is the view, the rest are options in any order, separated by colons:
+   #situation[:regions][:unit=C013][:zoom=R04][:week=30][:filter=3][:list][:evidence][:counts][:national]
+   #proof[:community][:explore][:scenario=outbreak_more]      #methods[:evaluation|burden|quality][:evalregion]
+   theme=light or theme=dark works on any of them. focus=ID (a marker id) gives that marker keyboard focus, which shows its tooltip. Earlier links still open: #scenario:KEY, #evaluation, #burden, #quality. */
+function applyHash(reset) {
+  if (reset) Object.assign(state, DEFAULTS);
+  const parts = decodeURIComponent(location.hash.slice(1)).split(':').filter(Boolean);
+  let tab = parts.shift() || 'situation', national = false;
+  if (tab === 'scenario') { tab = 'proof'; state.explore = true; }
+  if (METHODS.some(m => m[0] === tab)) { state.method = tab; tab = 'methods'; }
+  tab = { week: 'situation', compare: 'proof' }[tab] || tab;
+  if (!TABS.some(t => t[0] === tab)) { parts.unshift(tab); tab = 'situation'; }
+  for (const p of parts) {
+    const [k, v] = p.split('=');
+    if (k === 'theme' && (v === 'light' || v === 'dark')) state.theme = v;
+    else if (tab === 'situation') {
+      if (k === 'regions' || k === 'communities') { state.level = k; if (k === 'regions') state.zoom = null; }
+      else if (k === 'unit' && (COMM[v] || REG[v])) { state.unit = v; state.level = COMM[v] ? 'communities' : 'regions'; state.zoom = COMM[v] ? COMM[v].region : null; }
+      else if (k === 'zoom' && REG[v]) { state.zoom = v; state.level = 'communities'; }
+      else if (k === 'week' && DATA.meta.weeks[+v]) state.week = +v;
+      else if (k === 'filter' && STATUS[+v]) state.filter = +v;
+      else if (k === 'list') state.view = 'list';
+      else if (k === 'evidence') state.evidence = true;
+      else if (k === 'counts') state.suppress = false;
+      else if (k === 'national') national = true;
+      else if (k === 'focus') state.focus = v;
+    } else if (tab === 'proof') {
+      if (k === 'community' || k === 'region') state.demoLevel = k;
+      else if (k === 'explore') state.explore = true;
+      else if (DATA.demo.scenarios.some(s => s.key === (v || k))) state.scenario = v || k;
+    } else if (tab === 'methods') {
+      if (METHODS.some(m => m[0] === k)) state.method = k;
+      else if (k === 'evalregion') state.evalLevel = 'region';
+    }
+  }
+  if (national) state.zoom = null;
+  return tab;
+}
+function syncHash() {
+  const s = state, t = s.tab, parts = [t];
+  if (t === 'situation') parts.push(s.level === 'regions' && 'regions', s.unit && 'unit=' + s.unit, !s.unit && s.zoom && 'zoom=' + s.zoom, s.unit && COMM[s.unit] && !s.zoom && 'national',
+    s.week !== DATA.meta.weeks.length - 1 && 'week=' + s.week, s.filter != null && 'filter=' + s.filter, s.view === 'list' && 'list', s.evidence && 'evidence', !s.suppress && 'counts');
+  else if (t === 'proof') parts.push(s.demoLevel === 'community' && DATA.demo_region && 'community', s.explore && 'explore', s.explore && 'scenario=' + s.scenario);
+  else parts.push(s.method, s.method === 'evaluation' && s.evalLevel === 'region' && 'evalregion');
+  if (s.theme) parts.push('theme=' + s.theme);
+  const h = '#' + parts.filter(Boolean).join(':');
+  if (h !== location.hash) { try { history.replaceState(null, '', h); } catch (e) { /* some browsers refuse on file: pages; the page still works */ } }
+}
+function setTheme() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  $('#theme').textContent = dark ? 'Light mode' : 'Dark mode';
+}
+$('#theme').onclick = () => { state.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = state.theme; setTheme(); syncHash(); };
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => { if (!state.theme) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; setTheme(); } });
+TABS.forEach(([k, label]) => { const b = el('button', { type: 'button', role: 'tab', 'data-k': k, text: label }); b.onclick = () => showTab(k); $('#tabs').append(b); });
 $('#gen').textContent = 'Data to ' + fmtDate(DATA.meta.data.to);
-const wk = $('#week'); wk.max = DATA.meta.weeks.length - 1; wk.value = state.week;
+const wk = $('#week'); wk.max = DATA.meta.weeks.length - 1;
 wk.oninput = () => { state.week = +wk.value; renderSituation(); };
 $('#suppress').onchange = e => { state.suppress = e.target.checked; renderSituation(); };
-document.querySelectorAll('#level button').forEach(b => b.onclick = () => {
-  state.level = b.dataset.v; state.unit = null; state.filter = null;
-  document.querySelectorAll('#level button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderSituation();
-});
-// Deep links for demos: #evaluation, #scenario:outbreak_more, #situation:regions
-const [tab0, arg0] = location.hash.slice(1).split(':');
-if (tab0 === 'scenario' && DATA.demo.scenarios.some(s => s.key === arg0)) state.scenario = arg0;
-if (tab0 === 'situation' && arg0 === 'regions') document.querySelector('#level button[data-v="regions"]').click();
-showTab(TABS.some(t => t[0] === tab0) ? tab0 : 'situation');
+document.querySelectorAll('#level button').forEach(b => b.onclick = () => { if (state.level === b.dataset.v) return; state.level = b.dataset.v; state.unit = null; state.zoom = null; state.filter = null; renderSituation(); });
+document.querySelectorAll('#view button').forEach(b => b.onclick = () => { state.view = b.dataset.v; renderSituation(); });
+$('#zoomout').onclick = ev => { const z = state.zoom; state.zoom = null; renderSituation(); if (!ev.detail) refocus(`#markers [data-id="${z}"]`); };
+$('#mapbox').addEventListener('keydown', e => { if (e.key === 'Escape' && state.zoom) { const z = state.zoom; state.zoom = null; renderSituation(); refocus(`#markers [data-id="${z}"]`); } });
+new ResizeObserver(() => { const b = $('#mapbox'); if (state.tab === 'situation' && state.view === 'map' && map.ready && b.clientWidth && (b.clientWidth !== map.W || b.clientHeight !== map.H)) { map.ready = false; renderMap(); } }).observe($('#mapbox'));
+window.addEventListener('hashchange', () => { const t = applyHash(true); document.documentElement.dataset.theme = state.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); setTheme(); showTab(t); });
+setTheme();
+showTab(applyHash());
+if (state.focus) refocus(`#markers [data-id="${state.focus}"]`);
 </script>
 </body>
 </html>
