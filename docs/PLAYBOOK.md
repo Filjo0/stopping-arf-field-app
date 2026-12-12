@@ -285,17 +285,24 @@ Use existing international definitions for every field so trial data is comparab
 
 **Organisers' ground rules:** synthetic data only, so no real patient, community or personal data in any tool. No diagnosing or triaging patients, and no scoring or ranking communities. Community summaries describe one community's workload; they never compare communities.
 
-**Who can see what** (the prototype shows this with a role picker; real use needs proper sign-in on the ACCHO's own server):
+### Who can see what
 
-| Role | Sees | Never sees |
+Fieldwork opens in Public health. The role picker demonstrates the proposed workflow with synthetic records. Anyone can change the selected role and clinic. There is no authentication.
+
+| Role | Visible information | Boundary |
 | --- | --- | --- |
-| Clinic nurse or Aboriginal Health Practitioner | Person-level records for their own community only, age as a band | Other communities' records |
-| Clinic or ACCHO manager | Their community's dashboard, care pathway, read-outs to approve | Names or demographics in any list |
-| Trial or data coordinator | Flagged records to review, linked by pseudonymous ID | Age, sex or names |
-| Regional public health team | Aggregates only, counts under 5 always hidden | Any person-level record |
-| Planners, funders, community | Approved summaries only | Anything not approved by the ACCHO |
+| Clinic nurse or Aboriginal Health Practitioner | Selected clinic’s roster, history and analyser inbox | Roster shows pseudonymous ID, latest result and date. Age band appears only in detail. Other clinics show aggregates. |
+| Coordinator | Flagged test IDs and documentation checks | No demographics, person history or inbox. Refer questions to the clinic. |
+| Public health or regional team | Map, trends and aggregate service activity | Counts of 1–4 and related cells are hidden. No person drill-down or suppression switch. |
+| Service manager in the separate offline dashboard | Aggregate report, draft and approvals | Internal synthetic demo only. The file embeds the underlying visit rows. |
+| Community | Approved text, reporting scope, period and approval date from a community export | No raw numbers file, internal log or drafts. The demo cannot verify the file’s authenticity. |
 
-Lists never show age, sex or any detail that could identify a person in a small community. Health information is sensitive information under the Privacy Act 1988 (Australian Privacy Principles), and state and territory health-records laws, trial ethics approval and consent, and Indigenous data sovereignty (CARE, Maiam nayri Wingara) all apply. A real deployment must meet them; the prototype does not claim to.
+**Release workflow.** In Clinic view choose Community summary. A designated ACCHO reviewer checks the scope, language, small counts and any details that could identify someone. Edit and approve before downloading community summaries. Only open that release in Fieldwork’s Community view. Keep the internal audit log with the service. The export contains all locally approved community summaries, so check every included scope before distribution.
+
+**Prototype limits.** Fieldwork starts from 31 October 2025 and replays selected later samples. Clinic view includes visits through 15 December 2025. Weekly monitoring ends on 14 December. The dashboard embeds synthetic visit rows with participant indices, allows suppression to be changed and stores approvals in the browser. Use synthetic data only. For deployment the ACCHO would determine permissions, data location, consent, oversight and release conditions. Require verified identity, server-side clinic membership, disclosure review and accountable approval records before considering real data. No compliance claim is made.
+
+
+Planners and funders would receive only the reports the ACCHO approves for them. Before deployment, seek advice on the Privacy Act 1988, Australian Privacy Principles, relevant state and territory health-records laws, trial ethics and consent, and community governance. Pseudonyms and date bands alone do not guarantee anonymity.
 
 **Culturally safe design:**
 

@@ -16,6 +16,12 @@ Open **http://127.0.0.1:8765**. On macOS/Linux use `npm` instead of `npm.cmd`. I
 
 For frontend development, leave the API running and execute `npm.cmd --prefix app run dev`; Vite uses port 5173 and proxies `/api` to 8765. The production Python server serves the compiled app on one port. Use `--port` to change its production port (the development proxy defaults to 8765).
 
+## Role demonstration
+
+Public health sees masked aggregates. Choose **Clinic nurse / AHP** and a clinic marked **replay** for the roster and inbox. Map navigation does not reassign the selected clinic. Reset simulated imports for the selected clinic from the information panel. **Coordinator** shows flagged test IDs and reasons only. **Community** opens a community release exported after approval in the offline dashboard. Use **Download community summaries**, never the internal audit log.
+
+The role headers are selected by the user. They demonstrate a workflow and provide no authentication. See [Who can see what](../docs/PLAYBOOK.md#who-can-see-what).
+
 ## What is included
 
 - Local ABS state outlines, all eight states/territories selectable; explicit no-coverage states.
@@ -23,7 +29,7 @@ For frontend development, leave the API running and execute `npm.cmd --prefix ap
 - State/community summary, monthly tests/positives, positivity with its denominator, and year-over-year seasonal comparison.
 - A separate testing pathway and referral/completion pathway.
 - Programme-event markers, a descriptive PoCT rollout comparison, and explicit lack of laundry/weather measurements.
-- Searchable community roster with result, recorded ARF/RHD, follow-up, age, and latest-test filters/sorting.
+- Clinic-scoped pseudonymous roster with result, recorded ARF/RHD and follow-up filters. Sort by ID or latest test. Only the detail view shows an age band.
 - Linked synthetic person timeline, test/treatment details, and historical register and injection records.
 - Simulated instrument inbox: sample matching, first and repeat runs, duplicate-message handling, and persistent local replay state.
 - Responsive layout, keyboard-operable state/community markers, native modal focus handling, loading/error/empty states.

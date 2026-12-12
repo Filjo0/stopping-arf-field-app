@@ -11,7 +11,7 @@ export default function Trend({data,onMonth}:{data:Summary;onMonth:(month:string
   const ymax=mode==='positivity'?100:Math.max(5,...(mode==='seasonal'?data.seasonal.flatMap(s=>s.months.filter(m=>m.observed&&m.complete).map(m=>m.tests)):points.map(m=>m.tests)))*1.15;
   const y=(v:number)=>height-pad.bottom-(v/ymax)*(height-pad.top-pad.bottom);
   const x=(i:number,n:number)=>pad.left+i*(width-pad.left-pad.right)/Math.max(n-1,1);
-  const masked=(m:Month,field:'tests'|'positives'|'positivity')=>field==='positivity'?m.positivitySuppressed||m.positivity===null:m[field]>0&&m[field]<5;
+  const masked=(m:Month,field:'tests'|'positives'|'positivity')=>field==='positivity'?m.positivitySuppressed||m.positivity===null:m[field]!==0&&m[field]<5;
   const path=(ms:Month[],field:'tests'|'positives'|'positivity')=>{let fresh=true;return ms.map((m,i)=>{if(m.observed===false||masked(m,field)){fresh=true;return ''}const s=`${fresh?'M':'L'}${x(i,ms.length)},${y(m[field]||0)}`;fresh=false;return s}).join(' ')};
   return <section className="trend-section"><div className="section-heading"><div><span className="eyebrow">OVER TIME</span><h3>Activity, in context</h3></div><div className="segment-control" aria-label="Trend measure">{(['counts','positivity','seasonal'] as const).map(m=><button key={m} className={mode===m?'active':''} onClick={()=>{setMode(m);setHover(null)}}>{m==='counts'?'Counts':m==='positivity'?'Positivity':'Compare years'}</button>)}</div></div>
     <div className="chart-key">{mode==='counts'?<><span><i className="key tests"/>Tests</span><span><i className="key positives"/>Positive results</span></>:mode==='seasonal'?data.seasonal.map((s,i)=><span key={s.year}><i className={`key year-${i}`}/>{s.year}</span>):<span>Positive results / valid tests</span>}

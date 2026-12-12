@@ -2,9 +2,14 @@
 
 Strep A surveillance and care-pathway dashboard for community-controlled health services, built on synthetic point-of-care testing data at the Hack for Hearts hackathon (AI Disrupt Summit, Perth, 12 December 2026).
 
-It answers: what are we seeing, can we trust the numbers, are people getting timely care, is point-of-care testing making a difference, and what needs a person's attention. It separates more testing from more infection, runs offline, and every shared read-out is approved by a person.
+## Start here
 
-## Status
+1. **Offline dashboard** — Download [dashboard.html](surveillance/out/dashboard.html) and open the saved file in a browser. Clinic view starts with NT Region A, September–November 2025. Select **Did rapid testing help?** to compare the September 2023 rollout with later adopters. **How well it works** shows simulated alarms. Only optional AI drafting uses a local model.
+2. **Fieldwork** — [Start the local map and analyser demo](app/README.md). Public health opens with aggregate data. To try the inbox select Clinic nurse / AHP and choose a clinic marked “replay”. [Who can see what](docs/PLAYBOOK.md#who-can-see-what) describes all four role previews.
+
+The two demos use different cutoffs. Fieldwork replays from 31 October 2025. Clinic view covers visits through 15 December and weekly monitoring through 14 December. Thirty unresolved instrument results have valid laboratory fallbacks, leaving zero unresolved across both routes in the full synthetic dataset.
+
+## Fieldwork setup
 
 The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, person histories, and simulated result import.
 
@@ -12,7 +17,6 @@ From the repo root, build with `npm.cmd --prefix app install` and `npm.cmd --pre
 
 This is a local synthetic-data demonstration, not an authenticated clinical system. It does not diagnose, triage, or predict individual disease risk.
 
-- **Run the demo:** open [surveillance/out/dashboard.html](surveillance/out/dashboard.html) in a browser. It is one self-contained file and works offline. It opens on the **Clinic view** (care pathway, time to treatment, approved read-out); the other tabs are Matthew's early-warning engine (testing surge vs rising positivity), scenario tests, evaluation, burden limits and data quality. To rebuild it: see [surveillance/README.md](surveillance/README.md).
 - **Clinic view:** built from [briefs/CLINIC_VIEW.md](briefs/CLINIC_VIEW.md); data from `surveillance/gas_surveillance/pathway.py`, checked by `surveillance/tests/test_pathway.py`.
 - **Shared data model:** [model/model.sql](model/model.sql), documented in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
 
