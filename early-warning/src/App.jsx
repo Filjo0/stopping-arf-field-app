@@ -89,7 +89,7 @@ export default function App() {
         <div className="hin">
           <div className="row between">
             <div className="row">
-              <h1>StreapAhead · Strep A surveillance</h1>
+              <h1>StrepAhead · Strep A surveillance</h1>
               {view !== 'map' && <nav aria-label="Views">{VIEWS.map(([v, label]) => <button key={v} type="button" aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{label}</button>)}</nav>}
             </div>
             <div className="row tags">

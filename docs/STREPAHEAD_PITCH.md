@@ -1,8 +1,8 @@
-# StreapAhead | Two-minute pitch
+# StrepAhead | Two-minute pitch
 
 **One line**
 
-StreapAhead helps remote health services distinguish a busier clinic from a possible change in Strep A, plan supplies and decide what to share.
+StrepAhead helps remote health services distinguish a busier clinic from a possible change in Strep A, plan supplies and decide what to share.
 
 **Set up**
 
@@ -14,7 +14,7 @@ Open the [demo](https://filjo0.github.io/stopping-arf-field-app/), choose **Rese
 
 Imagine you run a remote clinic. Twice as many Strep A tests come back positive. Do you order more cartridges, ask the public health team to investigate, or both?
 
-StreapAhead starts with a second question. How many tests did we run?
+StrepAhead starts with a second question. How many tests did we run?
 
 Across 24 tropical communities in this synthetic dataset, estimated testing volume in February was 2.3 times August’s. Across the network, we found no clear seasonal change in positivity.
 
@@ -54,7 +54,7 @@ Our next step is to design that process with Aboriginal Health Practitioners and
 
 ## If you only have 30 seconds
 
-When positive tests double, a clinic needs to know whether testing doubled too. StreapAhead separates the two signals. In synthetic regional testing surges, that reduced false alarms from 84% to 2.4%. A manager can then plan supplies, review treatment records and approve a plain-language summary. We want the people closest to the community to decide what happens next.
+When positive tests double, a clinic needs to know whether testing doubled too. StrepAhead separates the two signals. In synthetic regional testing surges, that reduced false alarms from 84% to 2.4%. A manager can then plan supplies, review treatment records and approve a plain-language summary. We want the people closest to the community to decide what happens next.
 
 ## Questions worth rehearsing
 

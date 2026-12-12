@@ -1,10 +1,10 @@
-# StreapAhead
+# StrepAhead
 
 Strep A surveillance and care-pathway dashboard for community-controlled health services, built on synthetic point-of-care testing data at the Hack for Hearts hackathon (AI Disrupt Summit, Perth, 12 December 2026).
 
 ## Start here
 
-[Two-minute presentation and judge questions](docs/STREAPAHEAD_PITCH.md) · [Guide to every tab](docs/TAB_GUIDE.md)
+[Two-minute presentation and judge questions](docs/STREPAHEAD_PITCH.md) · [Guide to every tab](docs/TAB_GUIDE.md)
 
 Choose **Start guided demo** for a six-step tour. **Share this view** copies area filters and the current workspace. A report draft stays in its browser tab. The public test closes on 13 December 2026 at 2:59 pm Perth time.
 
@@ -23,17 +23,17 @@ python -c "import shutil; shutil.copytree('app/pages-data','app/pages-build/data
 ```
 
 
-**Integrated demo** — Launch StreapAhead below and open [the local app](http://127.0.0.1:8765/). Explore & plan shows the map and service trends. Clinic & impact opens the care pathway and rollout comparison. Early warning separates changes in testing volume from changes in positivity. Approved summaries opens a reviewed community export. There is no individual inbox or roster.
+**Integrated demo** — Launch StrepAhead below and open [the local app](http://127.0.0.1:8765/). Explore & plan shows the map and service trends. Clinic & impact opens the care pathway and rollout comparison. Early warning separates changes in testing volume from changes in positivity. Approved summaries opens a reviewed community export. There is no individual inbox or roster.
 
 **Offline fallback** — Download the raw [Clinic & impact HTML](surveillance/out/dashboard.html) and [Early warning HTML](early-warning/out/index.html) and open each saved file in a browser. No build is required. Only optional AI drafting needs a running local model.
 
 Start with NT Region A, September–November 2025. Of 70 positive visits, 44 had same-day treatment recorded. Under **Did rapid testing help?**, compare September 2023 starters with later adopters. The difference in changes was +38.3 percentage points, an association in synthetic data. Under **How well it works**, the regional alarm figures are simulated.
 
-The two demos use different cutoffs. StreapAhead replays from 31 October 2025. Clinic view covers visits through 15 December and weekly monitoring through 14 December. Thirty unresolved instrument results have valid laboratory fallbacks, leaving zero unresolved across both routes in the full synthetic dataset.
+The two demos use different cutoffs. StrepAhead replays from 31 October 2025. Clinic view covers visits through 15 December and weekly monitoring through 14 December. Thirty unresolved instrument results have valid laboratory fallbacks, leaving zero unresolved across both routes in the full synthetic dataset.
 
-## StreapAhead setup
+## StrepAhead setup
 
-The map-first **StreapAhead** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, seasonal comparisons, and area-level care aggregates.
+The map-first **StrepAhead** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, seasonal comparisons, and area-level care aggregates.
 
 Run these commands from the repository root with Node.js, npm and uv installed. Use npm.cmd on Windows if PowerShell blocks npm.
 
