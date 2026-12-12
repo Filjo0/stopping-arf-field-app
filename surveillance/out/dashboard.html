@@ -102,6 +102,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 </header>
 <main>
   <section id="tab-clinic" class="hide"></section>
+  <section id="tab-impact" class="hide"></section>
   <section id="tab-situation" class="hide">
     <div class="row controls">
       <div class="seg" id="level"><button data-v="communities" aria-pressed="true">Communities</button><button data-v="regions" aria-pressed="false">Regions</button></div>
@@ -411,6 +412,66 @@ function readout(M, P0) {
   return s.join(' ');
 }
 
+/* ---------- Impact: did rapid testing help? (rollout communities vs communities still waiting) ---------- */
+const istate = { cohort: null };
+function renderImpact() {
+  const root = $('#tab-impact'); root.replaceChildren();
+  const mi = s => CV.months.indexOf(s.slice(0, 7));
+  const starts = [...new Set(CV.communities.filter(c => c.poct_start).map(c => c.poct_start.slice(0, 7)))].sort();
+  // cohorts that still have a full 3 months after rollout and some communities waiting beyond that
+  const usable = starts.filter(s => { const k = mi(s); return k >= 3 && k + 3 < CV.months.length && CV.communities.some(c => c.poct_start && mi(c.poct_start) > k + 3); });
+  if (istate.cohort == null) istate.cohort = usable.includes('2023-09') ? '2023-09' : usable[0];
+  const k = mi(istate.cohort), before = [k - 3, k - 1], after = [k + 1, k + 3];
+  const rolled = new Set(), waiting = new Set();
+  CV.communities.forEach((c, i) => { if (!c.poct_start) return; const s = mi(c.poct_start); if (s === k) rolled.add(i); else if (s > after[1]) waiting.add(i); });
+  const stat = (set, [a, b]) => {
+    let pos = 0, same = 0, treated = 0; const days = [];
+    for (let i = 0; i < V.c.length; i++) {
+      if (!set.has(V.c[i]) || V.m[i] < a || V.m[i] > b || V.r[i] !== 3) continue;
+      pos++; if (V.tr[i] === 1) { treated++; if (V.dt[i] >= 0) days.push(V.dt[i]); if (V.dt[i] === 0) same++; }
+    }
+    return { pos, same, treated, untreated: pos - treated, rate: pos ? same / pos : null, med: median(days) };
+  };
+  const R0 = stat(rolled, before), R1 = stat(rolled, after), W0 = stat(waiting, before), W1 = stat(waiting, after);
+  const pp = (x, y) => x.rate == null || y.rate == null ? null : (y.rate - x.rate) * 100;
+  const dR = pp(R0, R1), dW = pp(W0, W1), did = dR == null || dW == null ? null : dR - dW;
+  const f1 = v => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(1) + ' pp';
+  const pc = x => x.rate == null ? '–' : `${x.same}/${x.pos} · ${(x.rate * 100).toFixed(1)}%`;
+  const span = ([a, b]) => `${fmtMonth(CV.months[a])} to ${fmtMonth(CV.months[b])}`;
+
+  const sel = el('select', { 'aria-label': 'Rollout month' });
+  usable.forEach(s => sel.append(el('option', { value: s, text: 'Communities starting point-of-care in ' + mName(mi(s)) })));
+  sel.value = istate.cohort; sel.onchange = () => { istate.cohort = sel.value; renderImpact(); };
+  root.append(el('div', { class: 'row controls' }, sel));
+
+  root.append(el('div', { class: 'card' }, el('h2', { text: 'Did rapid testing help?' }),
+    el('p', { text: `Same-day treatment recorded, among all positive visits: ${rolled.size} communities that started point-of-care testing in ${mName(k)}, compared with ${waiting.size} communities that had not started it yet over the same months. Before: ${span(before)}. After: ${span(after)}. The rollout month itself is left out.` }),
+    el('div', { class: 'stat', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' },
+      el('div', { class: 'card' }, el('div', { class: 'v', text: f1(dR) }), el('div', { text: 'Change where rapid testing started' }), el('div', { class: 'sub', text: `${pc(R0)} → ${pc(R1)}` })),
+      el('div', { class: 'card' }, el('div', { class: 'v', text: f1(dW) }), el('div', { text: 'Change in communities still waiting' }), el('div', { class: 'sub', text: `${pc(W0)} → ${pc(W1)}` })),
+      el('div', { class: 'card' }, el('div', { class: 'v', text: f1(did) }), el('div', { text: 'Difference in the changes' }), el('div', { class: 'sub', text: 'rollout change minus waiting change' })))));
+
+  const c = el('div');
+  chart(c, { labels: ['Before (' + span(before) + ')', 'After (' + span(after) + ')'], yMax: 1, yFmt: v => Math.round(v * 100) + '%', xEvery: 1, table: false, series: [
+    { name: 'Started rapid testing', type: 'line', color: '#087E78', values: [R0.rate, R1.rate], fmt: v => (v * 100).toFixed(1) + '%' },
+    { name: 'Still waiting', type: 'line', color: '#9aa7b4', values: [W0.rate, W1.rate], fmt: v => (v * 100).toFixed(1) + '%' }] });
+  const tb = el('table');
+  tb.append(el('tr', {}, el('th', { text: 'Group and period' }), el('th', { class: 'n', text: 'Positive visits' }), el('th', { class: 'n', text: 'Treated same day' }), el('th', { class: 'n', text: 'Share' }), el('th', { class: 'n', text: 'No treatment recorded' }), el('th', { class: 'n', text: 'Median days, visit to treatment' })));
+  [['Started rapid testing, before', R0], ['Started rapid testing, after', R1], ['Still waiting, before', W0], ['Still waiting, after', W1]].forEach(([lb, x]) =>
+    tb.append(el('tr', {}, el('td', { text: lb }), el('td', { class: 'n', text: x.pos }), el('td', { class: 'n', text: x.same }), el('td', { class: 'n', text: x.rate == null ? '–' : (x.rate * 100).toFixed(1) + '%' }), el('td', { class: 'n', text: x.untreated }), el('td', { class: 'n', text: num1(x.med) }))));
+  root.append(el('div', { class: 'grid2', style: 'grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)' },
+    el('div', { class: 'card' }, el('h3', { text: 'Same-day treatment, before and after' }), c),
+    el('div', { class: 'card' }, el('h3', { text: 'The numbers behind it' }), el('div', { class: 'scroll' }, tb),
+      el('p', { class: 'note', text: did == null ? 'Not enough data for this cohort.' : `Same-day treatment ${dR >= 0 ? 'rose' : 'fell'} by ${Math.abs(dR).toFixed(1)} points where rapid testing started, and ${dW >= 0 ? 'rose' : 'fell'} by ${Math.abs(dW).toFixed(1)} points where it had not started yet.` }))));
+
+  root.append(el('div', { class: 'card' }, el('h3', { text: 'How to read this' }), el('ul', {},
+    el('li', { text: 'This is an exploratory comparison on synthetic data. It shows an association, not proof that rapid testing caused the change.' }),
+    el('li', { text: `Small groups: ${R0.pos + R1.pos} positive visits in the rollout communities across both periods. One cohort and one season; other cohorts can be checked with the picker above.` }),
+    el('li', { text: 'Denominator: all positive visits, so a positive with no treatment recorded counts as not treated the same day. (The Clinic view tile uses treated positives only.)' }),
+    el('li', { text: 'Communities that never started point-of-care testing are left out of the comparison group, because they may differ in other ways.' }),
+    el('li', { text: 'Never used to score or rank communities; groups are compared over the same calendar months.' }))));
+}
+
 /* ---------- Situation ---------- */
 const units = () => DATA[state.level];
 const statusOf = u => u.weekly.status[state.week];
@@ -673,7 +734,7 @@ function renderQuality() {
 }
 
 /* ---------- wiring ---------- */
-const TABS = [['clinic', 'Clinic view', renderClinic], ['situation', 'Early warning', renderSituation], ['scenario', 'Scenario test', renderScenario], ['evaluation', 'How well it works', renderEvaluation], ['burden', 'Burden and limits', renderBurden], ['quality', 'Data quality', renderQuality]];
+const TABS = [['clinic', 'Clinic view', renderClinic], ['impact', 'Did rapid testing help?', renderImpact], ['situation', 'Early warning', renderSituation], ['scenario', 'Scenario test', renderScenario], ['evaluation', 'How well it works', renderEvaluation], ['burden', 'Burden and limits', renderBurden], ['quality', 'Data quality', renderQuality]];
 function showTab(id) {
   TABS.forEach(([k, , fn]) => { $('#tab-' + k).classList.toggle('hide', k !== id); if (k === id) fn(); });
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === id)));
