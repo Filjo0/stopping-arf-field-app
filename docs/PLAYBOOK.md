@@ -285,6 +285,26 @@ Use existing international definitions for every field so trial data is comparab
 
 **Organisers' ground rules:** synthetic data only, so no real patient, community or personal data in any tool. No diagnosing or triaging patients, and no scoring or ranking communities. Community summaries describe one community's workload; they never compare communities.
 
+**Who can see what** (the prototype shows this with a role picker; real use needs proper sign-in on the ACCHO's own server):
+
+| Role | Sees | Never sees |
+| --- | --- | --- |
+| Clinic nurse or Aboriginal Health Practitioner | Person-level records for their own community only, age as a band | Other communities' records |
+| Clinic or ACCHO manager | Their community's dashboard, care pathway, read-outs to approve | Names or demographics in any list |
+| Trial or data coordinator | Flagged records to review, linked by pseudonymous ID | Age, sex or names |
+| Regional public health team | Aggregates only, counts under 5 always hidden | Any person-level record |
+| Planners, funders, community | Approved summaries only | Anything not approved by the ACCHO |
+
+Lists never show age, sex or any detail that could identify a person in a small community. Health information is sensitive information under the Privacy Act 1988 (Australian Privacy Principles), and state and territory health-records laws, trial ethics approval and consent, and Indigenous data sovereignty (CARE, Maiam nayri Wingara) all apply. A real deployment must meet them; the prototype does not claim to.
+
+**Culturally safe design:**
+
+- Aboriginal Health Practitioners are central users and co-designers, not an afterthought.
+- Plain English, short sentences and icons; read-outs can be read aloud or yarned through at a community meeting. Interpreters and language versions are a co-design decision for each community.
+- Strengths-based wording ("most positives were treated the same day"), never deficit framing or comparisons between communities.
+- Community-approved imagery, and a cultural warning about images or names of people who have passed away.
+- Printable and exportable outputs, because many remote clinics still work on paper and share results at meetings: a one-page printable read-out, and CSV export of aggregates only, both respecting small-number hiding and ACCHO approval.
+
 Indigenous data sovereignty and offline use are design requirements, not a closing slide.
 
 **Indigenous data sovereignty:**
@@ -308,6 +328,16 @@ Indigenous data sovereignty and offline use are design requirements, not a closi
 - Hotspot maps that can identify a family in a small community.
 - AI summaries with invented numbers, or voice input that fails on Aboriginal English.
 - Arriving with a pre-built product before the brief is out.
+
+## Roadmap: after the hackathon
+
+1. **Co-design with an ACCHO:** test the clinic view and read-out with Aboriginal Health Practitioners and clinic managers; agree what leaves the service.
+2. **Real access control:** sign-in on the ACCHO's own server, roles matched to a community, audit of every view and export.
+3. **Live analyser feed:** connect the HL7 messages from the clinic's analyser, replacing the replayed history.
+4. **Opt-in reminders for families:** appointment reminders by SMS or voice, sent by the clinic, mostly for the BPG injections that prevent ARF coming back (43% of scheduled doses missed in the data). "Please contact the clinic" notices only, never a result on a shared phone. Guardian consent, since most patients are children. SMS alone has not lifted penicillin adherence in remote clinics, so reminders support the clinic's own follow-up rather than replace it.
+5. **Community feedback:** approved community summaries shared back through community channels (collective benefit).
+6. **Family access to results:** only through existing systems (My Health Record or the clinic's), never a new portal.
+7. **Not planned:** individual risk scores or treatment advice (diagnosis and triage are out of scope and would make it a regulated medical device), and any ranking of communities.
 
 ## Plan for the day
 
