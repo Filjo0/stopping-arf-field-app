@@ -87,6 +87,29 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .note { border-left: 3px solid var(--axis); padding: 4px 10px; color: var(--ink2); font-size: 12.5px; margin: 8px 0; }
 .hide { display: none; }
 @media (max-width: 900px) { .grid2, .charts, .charts3, .answers { grid-template-columns: minmax(0, 1fr); } .tiles, .stat { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#clinic-print { display:none }
+@media screen {
+  body.print-clinic #clinic-print { display:block; position:absolute; left:-10000px; top:0; visibility:hidden; }
+}
+@page { size:A4 portrait; margin:13mm }
+@media print {
+  body.print-clinic > :not(#clinic-print) { display:none !important }
+  body.print-clinic { background:white; color:#17324d }
+  body.print-clinic #clinic-print {
+    display:block; --surface:white; --border:#bdc9d3; --grid:#d8dfe5; --ink:#17324d; --ink2:#405267;
+    font:10pt/1.32 "Segoe UI",sans-serif; overflow-wrap:anywhere;
+    print-color-adjust:exact; -webkit-print-color-adjust:exact
+  }
+  #clinic-print h1 { font-size:17pt; margin:0 0 3pt }
+  #clinic-print h2 { font-size:12pt; margin:0 0 5pt }
+  #clinic-print .sub, #clinic-print footer { font-size:8.5pt; color:#405267 }
+  #clinic-print .stat { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5pt; margin:9pt 0 }
+  #clinic-print .stat .v { font-size:16pt }
+  #clinic-print .card { padding:7pt; margin-bottom:6pt; break-inside:avoid }
+  #clinic-print .stat .card { margin:0 }
+  #clinic-print p { margin:4pt 0; white-space:pre-wrap }
+  #clinic-print footer { margin-top:9pt; border-top:1pt solid #17324d; padding-top:5pt }
+}
 </style>
 </head>
 <body>
@@ -280,6 +303,31 @@ const n = v => hidden(v) ? '<5' : v.toLocaleString();
 const share = (a, b) => !b || hidden(a) || hidden(b) ? '–' : Math.round(100 * a / b) + '%';
 const num1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toLocaleString();
 
+function monthlyCsv(period) {
+  const fields = ['visits','people','valid','pos','treated','sameDay','referred','followed'];
+  const lines = [['scope','presentation','month','partial_month','visits','people','valid','positive','treated','same_day','referred','followed_up']];
+  for (let m = period.from; m <= period.to; m++) {
+    const metrics = measures(rows(m, m));
+    lines.push([scopeName(), cstate.dg, CV.months[m], m === partialIdx ? 'yes' : 'no',
+      ...fields.map(key => hidden(metrics[key]) ? '<5' : metrics[key])]);
+  }
+  const escape = value => '"' + String(value).replaceAll('"','""') + '"';
+  return lines.map(line => line.map(escape).join(',')).join('\r\n') + '\r\n';
+}
+
+function downloadMonthly(period) {
+  const url = URL.createObjectURL(new Blob(['\uFEFF', monthlyCsv(period)], {type:'text/csv;charset=utf-8'}));
+  const link = el('a', {href:url, download:'synthetic-aggregates-' + CV.months[period.from] + '-' + CV.months[period.to] + '.csv'});
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function matchingApproval(records, period, audience, currentText) {
+  return records.slice().reverse().find(r => r.scope === scopeName() && r.period === periodText(period)
+    && r.presentations === cstate.dg && r.masked === cstate.hide && r.audience === audience
+    && r.final_text === currentText && r.approved_at && r.approved_by);
+}
+
 function renderClinic() {
   const root = $('#tab-clinic'); root.replaceChildren();
   if (cstate.scope == null) cstate.scope = 'r:' + (CV.communities.some(c => c.region === 'R01') ? 'R01' : CV.communities[0].region);
@@ -317,7 +365,7 @@ function renderClinic() {
       `${share(M.sameDay, M.treated)} of treated positive visits treated the same day`)));
 
   // care pathway (branching, not a funnel)
-  const bar = (v, of, color) => el('span', { style: `display:inline-block;height:10px;border-radius:2px;background:${color};width:${of ? Math.max(hidden(v) ? 4 : 2, Math.round(160 * v / of)) : 0}px;vertical-align:middle;margin-right:8px` });
+  const bar = (v, of, color) => el('span', { style: `display:inline-block;height:10px;border-radius:2px;background:${color};width:${of ? (hidden(v) ? 4 : Math.max(2, Math.round(160 * v / of))) : 0}px;vertical-align:middle;margin-right:8px` });
   const step = (depth, label, v, of, color, note) => el('div', { style: `display:flex;align-items:center;gap:6px;padding:4px 0 4px ${depth * 22}px;border-bottom:1px solid var(--grid)` },
     el('span', { style: 'width:230px', text: (depth ? '└ ' : '') + label }), bar(v, M.visits, color),
     el('b', { style: 'width:52px;text-align:right', text: n(v) }), el('span', { class: 'sub', style: 'margin-left:8px', text: note || '' }));
@@ -405,6 +453,45 @@ function renderClinic() {
     const all = JSON.parse(localStorage.getItem(KEY) || '[]'); all.push(rec); localStorage.setItem(KEY, JSON.stringify(all));
     status.textContent = `Approved by ${rec.approved_by} for ${rec.audience}, ${new Date(rec.approved_at).toLocaleString('en-AU')}.`;
   };
+  const printButton = el('button', { text: 'Print one-page summary' });
+  const exportButton = el('button', { text: 'Export CSV (aggregates)' });
+  exportButton.onclick = () => downloadMonthly(P0);
+  printButton.onclick = () => window.print();
+  window.onbeforeprint = () => {
+    if (root.classList.contains('hide')) return;
+    document.getElementById('clinic-print')?.remove();
+    let approval;
+    try {
+      approval = matchingApproval(JSON.parse(localStorage.getItem(KEY) || '[]'), P0, aud.value, box.value);
+    } catch { /* With unavailable browser storage, print as a draft. */ }
+    const signoff = approval
+      ? 'Approved by ' + approval.approved_by + ' · ' + new Date(approval.approved_at).toLocaleDateString('en-AU', {dateStyle:'medium'})
+      : 'Draft · awaiting approval';
+    const presentation = {all:'All presentations',skin:'Skin',throat:'Throat'}[cstate.dg];
+    const sheet = el('section', { id:'clinic-print' },
+      el('h1', {text:'Strep A clinic summary · ' + scopeName()}),
+      el('p', {text:periodText(P0) + ' · ' + presentation + (P0.to===partialIdx ? ' · Partial final month through ' + fmtDate(CV.data_to) : '')}),
+      root.querySelector('.stat').cloneNode(true), path.cloneNode(true),
+      el('h2', {text:'Read-out · ' + aud.value}), el('p', {text:box.value}),
+      el('strong', {text:signoff}),
+      el('footer', {text:'Synthetic data · Invented communities and locations · ' + (cstate.hide ? 'Counts of 1–4 shown as <5' : 'Small counts visible')}));
+    document.body.append(sheet);
+    document.body.classList.add('print-clinic');
+    // Fit longer edited text to the A4 content area without truncating it.
+    sheet.style.width = '182mm';
+    const available = 266 * 96 / 25.4;
+    if (sheet.offsetHeight > available) sheet.style.zoom = String(available / sheet.offsetHeight);
+  };
+  window.onafterprint = () => {
+    document.body.classList.remove('print-clinic');
+    document.getElementById('clinic-print')?.remove();
+  };
+  const outputs = el('div', {class:'row', style:'margin:8px 0 14px'}, printButton, exportButton,
+    el('span', {class:'sub', text:'Selected period only · ' + (cstate.hide ? 'Counts of 1–4 shown as <5' : 'Small counts visible')}));
+  root.querySelector('.stat').before(outputs);
+  const clearApproval = () => { status.textContent = 'Draft changed. Review and approve again before sharing.'; };
+  box.oninput = clearApproval;
+  aud.onchange = clearApproval;
   const dl = el('button', { text: 'Download internal audit log' });
   dl.onclick = () => { const a = el('a', { href: URL.createObjectURL(new Blob([localStorage.getItem(KEY) || '[]'], { type: 'application/json' })), download: 'approved-readouts.json' }); a.click(); };
   root.append(el('div', { class: 'card' }, el('h2', { text: 'Monthly read-out: review and approve' }),
