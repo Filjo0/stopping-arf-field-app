@@ -76,3 +76,62 @@ def build(data_dir: str | Path) -> dict:
             "fu": (x.follow_up_completed == "Yes").astype(int).tolist(),
         },
     }
+
+
+def for_dashboard(clinic):
+    """Publish only period aggregates. Compute distinct people and medians before discarding visits."""
+    import calendar
+    from collections import defaultdict
+    from statistics import median
+    from datetime import date
+
+    v = clinic["visits"]
+    months = clinic["months"]
+    cutoff = date.fromisoformat(clinic["data_to"])
+    last = months.index(cutoff.strftime("%Y-%m")) - (cutoff.day < calendar.monthrange(cutoff.year, cutoff.month)[1])
+    periods = {(m, m) for m in range(len(months))} | {(last-2, last), (last-11, last), (0, len(months)-1)}
+    starts = {i: months.index(c["poct_start"][:7]) for i,c in enumerate(clinic["communities"]) if c["poct_start"]}
+    buckets = defaultdict(list)
+    for i, ci in enumerate(v["c"]):
+        region = clinic["communities"][ci]["region"]
+        for scope in ("all", "r:"+region, "c:"+str(ci)):
+            for dg in ("all", {0:"skin",1:"throat"}.get(v["dg"][i])):
+                if dg:
+                    buckets[scope, dg, v["m"][i]].append(i)
+
+    def med(seq):
+        values = [x for x in seq if x >= 0]
+        return median(values) if values else None
+
+    def metrics(ix):
+        pos = [i for i in ix if v["r"][i] == 3]
+        tr = [i for i in pos if v["tr"][i]]
+        ref = [i for i in ix if v["rf"][i]]
+        valid = [i for i in ix if v["r"][i] >= 2]
+        return dict(visits=len(ix), people=len({v["p"][i] for i in ix}),
+                    tested=sum(v["t"][i] > 0 for i in ix), valid=len(valid),
+                    noValid=sum(v["r"][i] == 1 for i in ix), pos=len(pos), neg=len(valid)-len(pos),
+                    treated=len(tr), sameDay=sum(v["dt"][i] == 0 for i in tr),
+                    medDays=med(v["dt"][i] for i in tr), referred=len(ref), followed=sum(v["fu"][i] for i in ref),
+                    hPoct=med(v["h"][i] for i in ix if v["t"][i] == 1),
+                    hCult=med(v["h"][i] for i in ix if v["t"][i] == 2),
+                    pocN=sum(v["t"][i] == 1 for i in valid), pocP=sum(v["t"][i] == 1 for i in pos))
+
+    scopes = {"all"} | {"r:"+c["region"] for c in clinic["communities"]} | {"c:"+str(i) for i in range(len(clinic["communities"]))}
+    fields = list(metrics([]))
+    table = {}
+    for scope in sorted(scopes):
+        for dg in ("all","skin","throat"):
+            for a,b in sorted(periods):
+                ix = [i for m in range(a,b+1) for i in buckets[scope,dg,m]]
+                table[f"{scope}/{dg}/{a}/{b}"] = list(metrics(ix).values())
+    cohorts = {}
+    for k in sorted(set(starts.values())):
+        for group in ({i for i,m in starts.items() if m==k}, {i for i,m in starts.items() if m>k+3}):
+            for a,b in ((k-3,k-1),(k+1,k+3)):
+                x = metrics([i for c in group for m in range(a,b+1) for i in buckets[f"c:{c}","all",m]])
+                key = ",".join(map(str,sorted(group)))+f"/{a}/{b}"
+                cohorts[key] = dict(pos=x["pos"], same=x["sameDay"], treated=x["treated"],
+                                    untreated=x["pos"]-x["treated"], rate=x["sameDay"]/x["pos"] if x["pos"] else None,
+                                    med=x["medDays"])
+    return {**{k:v for k,v in clinic.items() if k!="visits"}, "fields":fields, "table":table, "cohorts":cohorts}

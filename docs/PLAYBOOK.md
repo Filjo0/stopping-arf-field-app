@@ -287,19 +287,19 @@ Use existing international definitions for every field so trial data is comparab
 
 ### Who can see what
 
-Fieldwork opens in Public health. The role picker demonstrates the proposed workflow with synthetic records. Anyone can change the selected role and clinic. There is no authentication.
+The integrated prototype shows aggregate data. It has no sign-in, role enforcement, roster or individual inbox. The following access boundaries are proposed for deployment.
 
-| Role | Visible information | Boundary |
-| --- | --- | --- |
-| Clinic nurse or Aboriginal Health Practitioner | Selected clinic’s roster, history and analyser inbox | Roster shows pseudonymous ID, latest result and date. Age band appears only in detail. Other clinics show aggregates. |
-| Coordinator | Flagged test IDs and documentation checks | No demographics, person history or inbox. Refer questions to the clinic. |
-| Public health or regional team | Map, trends and aggregate service activity | Counts of 1–4 and related cells are hidden. No person drill-down or suppression switch. |
-| Service manager in the separate offline dashboard | Aggregate report, draft and approvals | Internal synthetic demo only. The file embeds the underlying visit rows. |
-| Community | Approved text, reporting scope, period and approval date from a community export | No raw numbers file, internal log or drafts. The demo cannot verify the file’s authenticity. |
+| Audience | Intended access |
+|---|---|
+| Treating clinic team | Own community only, with verified membership before any individual access |
+| Coordinator | Data quality flags without demographic details |
+| Regional staff | Aggregates with small counts suppressed |
+| Service manager | Internal reports and approval workflow |
+| Community, planners and funders | Only summaries approved for that audience |
 
 **Release workflow.** In Clinic view choose Community summary. A designated ACCHO reviewer checks the scope, language, small counts and any details that could identify someone. Edit and approve before downloading community summaries. Only open that release in Fieldwork’s Community view. Keep the internal audit log with the service. The export contains the most recent approved community text for the selected scope, period and presentation. Check the audience before distribution.
 
-**Prototype limits.** Fieldwork starts from 31 October 2025 and replays selected later samples. Clinic view includes visits through 15 December 2025. Weekly monitoring ends on 14 December. The dashboard embeds synthetic visit rows with participant indices, allows suppression to be changed and stores approvals in the browser. Use synthetic data only. For deployment the ACCHO would determine permissions, data location, consent, oversight and release conditions. Require verified identity, server-side clinic membership, disclosure review and accountable approval records before considering real data. No compliance claim is made.
+**Prototype limits.** Fieldwork starts from 31 October 2025 and replays selected later samples. Clinic view includes visits through 15 December 2025. Weekly monitoring ends on 14 December. The HTML reports embed aggregates. Source data and intermediate results include synthetic individual records. Clinic view allows suppression to be changed and stores approvals in the browser. Use synthetic data only. For deployment the ACCHO would determine permissions, data location, consent, oversight and release conditions. Require verified identity, server-side clinic membership, disclosure review and accountable approval records before considering real data. No compliance claim is made.
 
 
 Planners and funders would receive only the reports the ACCHO approves for them. Before deployment, seek advice on the Privacy Act 1988, Australian Privacy Principles, relevant state and territory health-records laws, trial ethics and consent, and community governance. Pseudonyms and date bands alone do not guarantee anonymity.

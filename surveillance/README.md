@@ -15,7 +15,9 @@ open surveillance/out/dashboard.html          # self-contained, works offline
 .venv/bin/python -m pytest surveillance/tests
 ```
 
-The dashboard opens a tab directly from the URL: `dashboard.html#scenario:testing_surge`, `#evaluation`, `#burden`, `#quality`, `#situation:regions`.
+The static report opens on Clinic view. The [Early warning React app](../early-warning/README.md) provides the interactive map and simulation. Both are available through [Fieldwork](../README.md).
+
+The pipeline stores synthetic visit rows in results.json for reproducible calculations. The HTML build uses pathway.py to compute period totals, distinct people, medians, monthly test methods and pooled rollout comparisons before embedding aggregate results.
 
 ## Layout
 

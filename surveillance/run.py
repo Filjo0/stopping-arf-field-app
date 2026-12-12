@@ -68,8 +68,47 @@ def unit_records(ids, names, meta, n, y, active, mu, p0, p_bar, h, weeks, mon, p
     return recs, sig, mt["months"]
 
 
+def demo_for(level, name, uid, i, n, y, mu, p0, p_bar, h, base, mon, pop, power) -> dict:
+    """Each scenario applied on top of one unit's real monitored series, scored by every detector.
+
+    n, y: (S, U, T); mu: (U, T); p0: (S, U). One fixed seed for every scenario, chosen before
+    looking at any result: this is an example, the rates are in the evaluation.
+    """
+    mean4, sd4, h_count = simulate._reference(np.random.default_rng(2026), mu[:, -simulate.HORIZON:], p0,
+                                              base.share, base.dispersion, reps=400)
+    one = lambda a: a[i:i + 1]
+    limit = mean4[i] + 2 * sd4[i]
+    out = {"level": level, "community": name, "id": uid, "start": DEMO_START, "pop": pop, "power": r(power, 2),
+           "tests_needed": detect.tests_needed(float(p_bar[i])), "p_bar": r(p_bar[i], 3),
+           "h": {k: r(v[i], 2) for k, v in h.items()}, "count_limit": r(limit, 1), "scenarios": []}
+    for key, sc in simulate.scenarios(float(base.p_bar.mean())).items():
+        dur = sc.get("duration", DEMO_WEEKS)
+        n1, y1 = simulate.inject(np.random.default_rng(41), n[:, i, mon], y[:, i, mon], mu[i, mon], p0[:, i],
+                                 base.share, sc["volume"], sc["odds"], DEMO_START, dur)
+        sig = detect.run(n1[:, None, :], y1[:, None, :], one(mu)[:, mon], one(p0.T).T, one(p_bar),
+                         {k: one(v) for k, v in h.items()})
+        posw = y1.sum(axis=0)
+        alarms = {"count_threshold": detect.rolling(posw, 4) > limit,
+                  "count_cusum": detect.cusum(detect.volume_increments(posw, mu[i, mon] * p_bar[i], detect.VOLUME_UP)) > h_count[i]}
+        first = lambda a: int(np.argmax(a)) if a.any() else None
+        rec = {"key": key, "label": sc["label"], "note": sc["note"], "truth": sc["truth"], "duration": dur,
+               "n": r(n1.sum(axis=0), 0), "y": r(posw, 0), "mu": r(mu[i, mon]),
+               "s_pos": r(sig.s_pos[0]), "s_up": r(sig.s_up[0]), "s_down": r(sig.s_down[0]),
+               "n8": r(sig.n_recent[0], 0), "y8": r(sig.y_recent[0], 0), "e8": r(sig.exp_pos[0]),
+               "mu8": r(sig.mu_recent[0], 1), "p_rise": r(sig.p_rise[0], 3), "status": r(sig.status[0], 0),
+               "count_limit": r(limit, 1), "pos4": r(detect.rolling(posw, 4), 0)}
+        for k, a in alarms.items():
+            rec[k] = first(a)                                               # first alarm in the whole year
+            rec[k + "_in_window"] = first(a[DEMO_START:DEMO_START + dur])   # weeks into the window, or None
+        out["scenarios"].append(rec)
+    return out
+
+
 def build_html(payload: str) -> None:
     """Embed the results into the template. The dashboard is one self-contained file."""
+    report = json.loads(payload)
+    report["clinic"] = pathway.for_dashboard(report["clinic"])
+    payload = json.dumps(report, separators=(",", ":"))
     html = (HERE / "dashboard_template.html").read_text(encoding="utf-8").replace("/*__DATA__*/null", payload.replace("</", "<\\/"))
     target = HERE / "out" / "dashboard.html"
     target.write_text(html, encoding="utf-8")
@@ -109,7 +148,8 @@ def main() -> None:
     regions = sorted(com.region_id.unique())
     member = np.stack([(com.region_id == g).to_numpy() for g in regions])          # (R, C)
     agg = lambda a: np.einsum("rc,...ct->...rt", member.astype(float), a)
-    rn, ry, ract, rmu = agg(panel.n), agg(panel.y), agg(panel.active), agg(base.mu)
+    rn, ry, ract = (agg(a).round().astype(int) for a in (panel.n, panel.y, panel.active))
+    rmu = agg(base.mu)
     w = member * base.mu.sum(axis=1)[None, :]; w = w / w.sum(axis=1, keepdims=True)
     rp0 = base.p0 @ w.T; rpbar = (base.share[:, None] * rp0).sum(axis=0)
     rh = detect.calibrate(rmu[:, -simulate.HORIZON:], rp0, base.share, base.dispersion)
@@ -148,33 +188,13 @@ def main() -> None:
     rrecs, rsig, _ = unit_records(regions, rnames, rmeta, rn, ry, ract, rmu, rp0, rpbar, rh, weeks, mon,
                                   rev["per_unit"]["power"], rev["per_unit"]["delay"])
 
-    # Demonstration: one real series with each scenario applied on top of it.
-    quiet = (csig.status == detect.NORMAL).all(axis=1)
-    pick = int(np.argmax(np.where(quiet, pop, 0)))
-    rng = np.random.default_rng(2026)
-    mean4, sd4, h_count = simulate._reference(rng, mu52, base.p0, base.share, base.dispersion, reps=400)
-    one = lambda a: a[pick:pick + 1]
-    demo = {"community": com.community_name[pick], "id": com.community_id[pick], "start": DEMO_START, "scenarios": []}
-    for key, sc in simulate.scenarios(float(base.p_bar.mean())).items():
-        dur = sc.get("duration", DEMO_WEEKS)
-        n1, y1 = simulate.inject(np.random.default_rng(41), panel.n[:, pick, mon], panel.y[:, pick, mon], base.mu[pick, mon],
-                                 base.p0[:, pick], base.share, sc["volume"], sc["odds"], DEMO_START, dur)
-        sig = detect.run(n1[:, None, :], y1[:, None, :], one(base.mu)[:, mon], one(base.p0.T).T, one(base.p_bar),
-                         {k: one(v) for k, v in h.items()})
-        posw = y1.sum(axis=0)
-        first = lambda a: int(np.argmax(a)) if a.any() else None
-        exp_pos = base.mu[pick, mon] * base.p_bar[pick]
-        demo["scenarios"].append({
-            "key": key, "label": sc["label"], "note": sc["note"], "truth": sc["truth"], "duration": dur,
-            "n": r(n1.sum(axis=0), 0), "y": r(posw, 0), "mu": r(base.mu[pick, mon]),
-            "s_pos": r(sig.s_pos[0]), "s_up": r(sig.s_up[0]), "s_down": r(sig.s_down[0]),
-            "n8": r(sig.n_recent[0], 0), "y8": r(sig.y_recent[0], 0), "e8": r(sig.exp_pos[0]),
-            "mu8": r(sig.mu_recent[0], 1), "p_rise": r(sig.p_rise[0], 3), "status": r(sig.status[0], 0),
-            "count_threshold": first(detect.rolling(posw, 4) > mean4[pick] + 2 * sd4[pick]),
-            "count_cusum": first(detect.cusum(detect.volume_increments(posw, exp_pos, detect.VOLUME_UP)) > h_count[pick]),
-            "count_limit": r(mean4[pick] + 2 * sd4[pick], 1), "pos4": r(detect.rolling(posw, 4), 0)})
-    demo["h"] = {k: r(v[pick], 2) for k, v in h.items()}
-    demo["p_bar"] = r(base.p_bar[pick], 3); demo["pop"] = int(pop[pick])
+    # Demonstration: one real series with each scenario applied on top of it, for a community and for a region.
+    pick = lambda sig, size: int(np.argmax(np.where((sig.status == detect.NORMAL).all(axis=1), size, 0)))   # largest quiet unit
+    ci, ri = pick(csig, pop), pick(rsig, member @ pop)
+    demo = demo_for("community", com.community_name[ci], com.community_id[ci], ci, panel.n, panel.y, base.mu, base.p0,
+                    base.p_bar, h, base, mon, int(pop[ci]), ev["per_unit"]["power"][ci])
+    demo_region = demo_for("region", rnames[ri], regions[ri], ri, rn, ry, rmu, rp0, rpbar, rh, base, mon,
+                           int(pop[member[ri]].sum()), rev["per_unit"]["power"][ri])
 
     weeks_mon = weeks[mon]
     ever = lambda sig, code: int((sig.status == code).any(axis=1).sum())
@@ -208,7 +228,7 @@ def main() -> None:
                      "outbreak": ever(csig, detect.OUTBREAK), "testing": ever(csig, detect.TESTING),
                      "insufficient": ever(csig, detect.INSUFFICIENT), "increasing": ever(csig, detect.INCREASING)},
         },
-        "forecast": bt, "burden": bur, "context": ctx, "demo": demo,
+        "forecast": bt, "burden": bur, "context": ctx, "demo": demo, "demo_region": demo_region,
     }
     out = HERE / "out"; out.mkdir(exist_ok=True)
     results["clinic"] = pathway.build(args.data)   # visit-level rows for the Clinic view tab

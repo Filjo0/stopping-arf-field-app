@@ -60,8 +60,9 @@ def public_summary(summary):
                     if k in row: row[k] = -1
                 if 'tests' in keys:
                     row.update(positivity=None, positivitySuppressed=True)
-        for key in ('labHours','poctHours','treatmentDays'):
-            row[key] = None
+        # median() already withholds groups with fewer than five measurements.
+        if row.get('treatedPositive') == -1:
+            row['treatmentDays'] = None
     protect(summary['counts'])
     for month in summary['trend']: protect(month)
     for series in summary['seasonal']:
@@ -417,6 +418,20 @@ def handler(store):
                     if url.path.startswith('/api/person/'): return self.send_json({'error':'Individual records are not available'},404)
                     if url.path=='/api/inbox': return self.send_json({'error':'Individual records are not available'},404)
                 if url.path.startswith('/api/'): return self.send_json({'error':'Unknown endpoint'},404)
+                pages={'/clinic.html': ROOT/'surveillance/out/dashboard.html',
+                       '/early-warning.html': ROOT/'early-warning/out/index.html'}
+                if url.path in pages:
+                    page=pages[url.path]
+                    if not page.is_file():
+                        return self.send_json({'error':'Build the requested workspace first.'},404)
+                    content=page.read_bytes()
+                    self.send_response(200)
+                    self.send_header('Content-Type','text/html; charset=utf-8')
+                    self.send_header('Cache-Control','no-cache')
+                    self.send_header('Content-Length',str(len(content)))
+                    self.end_headers()
+                    self.wfile.write(content)
+                    return
                 root=(ROOT/'app/dist').resolve(); file=(root/url.path.lstrip('/')).resolve()
                 if not file.is_relative_to(root): return self.send_json({'error':'Invalid path'},400)
                 if not file.is_file(): file=root/'index.html'

@@ -76,7 +76,36 @@ function CommunityReports(){
 }
 
 
+const sections = [
+  ['aggregate','Explore & plan'], ['clinic','Clinic & impact'],
+  ['warning','Early warning'], ['community','Approved summaries']
+]
+function currentSection(){
+  const key = location.hash.slice(1)
+  return sections.some(([id])=>id===key) ? key : 'aggregate'
+}
 export default function App(){
-  const [view,setView]=useState('aggregate');
-  return <><div className="role-strip"><label>Workspace <select value={view} onChange={e=>setView(e.target.value)}><option value="aggregate">Area-level analysis</option><option value="community">Approved community summaries</option></select></label><span>Synthetic demo. No individual records or identifiers.</span></div>{view==='community'?<CommunityReports/>:<Workspace/>}</>;
+  const [view,setView]=useState(currentSection)
+  const [opened,setOpened]=useState(()=>new Set([view]))
+  useEffect(()=>{
+    function switchSection(){
+      const next=currentSection()
+      setView(next)
+      setOpened(previous=>new Set([...previous,next]))
+      window.scrollTo(0,0)
+    }
+    window.addEventListener('hashchange',switchSection)
+    return ()=>window.removeEventListener('hashchange',switchSection)
+  },[])
+  return <>
+    <nav className="workspaces" aria-label="Workspaces">
+      <strong>Fieldwork</strong>
+      {sections.map(([id,name])=><a key={id} href={'#'+id} aria-current={id===view?'page':undefined}>{name}</a>)}
+      <span>Synthetic data only</span>
+    </nav>
+    <div hidden={view!=='aggregate'}><Workspace/></div>
+    {opened.has('clinic')&&<iframe hidden={view!=='clinic'} className="workspace-frame" title="Clinic reporting and intervention impact" src="/clinic.html"/>}
+    {opened.has('warning')&&<iframe hidden={view!=='warning'} className="workspace-frame" title="Early warning map" src="/early-warning.html"/>}
+    {view==='community'&&<CommunityReports/>}
+  </>
 }

@@ -17,3 +17,13 @@
 .role-page p{margin:12px 0 20px}.role-page table{width:100%;text-align:left;border-collapse:collapse}
 .role-page td,.role-page th,.role-page article{padding:12px;border-bottom:1px solid var(--line)}
 @media(min-width:1050px){.workspace{height:calc(100vh - 179px)}.app-shell{min-height:0}}
+
+.workspaces{display:flex;align-items:center;gap:5px;padding:6px 16px;background:#153f35;color:white;min-height:46px;overflow:auto;white-space:nowrap}
+.workspaces strong{padding:0 14px 0 4px;font-size:16px;letter-spacing:-.4px}
+.workspaces a{padding:8px 14px;font-weight:550;color:#e2efe6;text-decoration:none;border-radius:6px}
+.workspaces a:hover,.workspaces a:focus-visible{background:#386454}
+.workspaces a[aria-current=page]{color:#143f34;background:#f4f9f4}
+.workspaces span{margin-left:auto;padding:0 10px;color:#daece5;font-size:12px}
+.workspace-frame{width:100%;height:calc(100dvh - 46px);border:0}
+.workspace-frame:not([hidden]){display:block}
+@media(max-width:780px){.workspaces strong,.workspaces span{display:none}.workspaces a{font-size:12px;padding:8px}}

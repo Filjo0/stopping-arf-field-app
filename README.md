@@ -4,8 +4,11 @@ Strep A surveillance and care-pathway dashboard for community-controlled health 
 
 ## Start here
 
-1. **Offline dashboard** — Download [dashboard.html](surveillance/out/dashboard.html) and open the saved file in a browser. Clinic view starts with NT Region A, September–November 2025. Select **Did rapid testing help?** to compare the September 2023 rollout with later adopters. **How well it works** shows simulated alarms. Only optional AI drafting uses a local model.
-2. **Fieldwork** - [Start the local aggregate workspace](app/README.md). Explore intervention comparisons, seasonal preparedness and quality flags, or open approved community summaries. Individual record and inbox views are unavailable.
+**Integrated demo** — Launch Fieldwork below and open [the local app](http://127.0.0.1:8765/). Explore & plan shows the map and service trends. Clinic & impact opens the care pathway and rollout comparison. Early warning separates changes in testing volume from changes in positivity. Approved summaries opens a reviewed community export. There is no individual inbox or roster.
+
+**Offline fallback** — Download the raw [Clinic & impact HTML](surveillance/out/dashboard.html) and [Early warning HTML](early-warning/out/index.html) and open each saved file in a browser. No build is required. Only optional AI drafting needs a running local model.
+
+Start with NT Region A, September–November 2025. Of 70 positive visits, 44 had same-day treatment recorded. Under **Did rapid testing help?**, compare September 2023 starters with later adopters. The difference in changes was +38.3 percentage points, an association in synthetic data. Under **How well it works**, the regional alarm figures are simulated.
 
 The two demos use different cutoffs. Fieldwork replays from 31 October 2025. Clinic view covers visits through 15 December and weekly monitoring through 14 December. Thirty unresolved instrument results have valid laboratory fallbacks, leaving zero unresolved across both routes in the full synthetic dataset.
 
@@ -13,7 +16,15 @@ The two demos use different cutoffs. Fieldwork replays from 31 October 2025. Cli
 
 The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, seasonal comparisons, and area-level care aggregates.
 
-From the repo root, build with `npm.cmd --prefix app install` and `npm.cmd --prefix app run build`, then run `uv run --with-requirements app/requirements.txt python app/server.py`. Open **http://127.0.0.1:8765**. Use `npm` instead of `npm.cmd` outside Windows.
+Run these commands from the repository root with Node.js, npm and uv installed. Use npm.cmd on Windows if PowerShell blocks npm.
+
+```sh
+npm --prefix app ci
+npm --prefix app run build
+uv run --with-requirements app/requirements.txt python app/server.py
+```
+
+The two HTML reports are prebuilt. To refresh them, run the [surveillance pipeline](surveillance/README.md) and rebuild [Early warning](early-warning/README.md). The HTML reports use aggregates. The source dataset and intermediate results.json contain synthetic individual records. Share only reviewed community exports.
 
 This is a local synthetic-data demonstration, not an authenticated clinical system. It does not diagnose, triage, or predict individual disease risk.
 

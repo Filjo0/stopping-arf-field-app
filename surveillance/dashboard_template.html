@@ -248,7 +248,7 @@ function interval(y, n) {
 }
 
 /* ---------- Clinic view: care pathway, time to treatment, approved read-out ---------- */
-const CV = DATA.clinic, V = CV.visits;
+const CV = DATA.clinic;
 const cstate = { scope: null, dg: 'all', period: '3m', hide: true };
 const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 const dataToMonth = CV.data_to.slice(0, 7), lastDay = new Date(+CV.data_to.slice(0, 4), +CV.data_to.slice(5, 7), 0).getDate();
@@ -274,40 +274,23 @@ function scopeName() {
   if (s.startsWith('r:')) return CV.communities.find(c => c.region === s.slice(2)).region_name;
   return CV.communities[+s.slice(2)].name;
 }
-function rows(from, to) {
-  const cs = new Set(scopeComms()), out = [];
-  for (let i = 0; i < V.c.length; i++) {
-    if (!cs.has(V.c[i]) || V.m[i] < from || V.m[i] > to) continue;
-    if (cstate.dg === 'skin' && V.dg[i] !== 0) continue;
-    if (cstate.dg === 'throat' && V.dg[i] !== 1) continue;
-    out.push(i);
-  }
-  return out;
+function measures(from, to) {
+  const row = CV.table[[cstate.scope, cstate.dg, from, to].join('/')];
+  return Object.fromEntries(CV.fields.map((field,i) => [field,row[i]]));
 }
-function measures(ix) {
-  const pos = ix.filter(i => V.r[i] === 3), treated = pos.filter(i => V.tr[i] === 1);
-  const days = treated.map(i => V.dt[i]).filter(d => d >= 0);
-  const ref = ix.filter(i => V.rf[i] === 1);
-  return {
-    visits: ix.length, people: new Set(ix.map(i => V.p[i])).size,
-    tested: ix.filter(i => V.t[i] > 0).length, valid: ix.filter(i => V.r[i] >= 2).length,
-    noValid: ix.filter(i => V.r[i] === 1).length, pos: pos.length, neg: ix.filter(i => V.r[i] === 2).length,
-    treated: treated.length, sameDay: treated.filter(i => V.dt[i] === 0).length, medDays: median(days),
-    referred: ref.length, followed: ref.filter(i => V.fu[i] === 1).length,
-    hPoct: median(ix.filter(i => V.t[i] === 1 && V.h[i] >= 0).map(i => V.h[i])),
-    hCult: median(ix.filter(i => V.t[i] === 2 && V.h[i] >= 0).map(i => V.h[i])),
-  };
+function cohortStats(group,[from,to]) {
+  return CV.cohorts[[[...group].join(','),from,to].join('/')];
 }
 const hidden = v => cstate.hide && v > 0 && v < 5;
 const n = v => hidden(v) ? '<5' : v.toLocaleString();
-const share = (a, b) => !b || hidden(a) || hidden(b) ? '–' : Math.round(100 * a / b) + '%';
+const share = (a, b) => !b || hidden(a) || hidden(b) || hidden(b-a) ? '–' : Math.round(100 * a / b) + '%';
 const num1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toLocaleString();
 
 function monthlyCsv(period) {
   const fields = ['visits','people','valid','pos','treated','sameDay','referred','followed'];
   const lines = [['scope','presentation','month','partial_month','visits','people','valid','positive','treated','same_day','referred','followed_up']];
   for (let m = period.from; m <= period.to; m++) {
-    const metrics = measures(rows(m, m));
+    const metrics = measures(m, m);
     lines.push([scopeName(), cstate.dg, CV.months[m], m === partialIdx ? 'yes' : 'no',
       ...fields.map(key => hidden(metrics[key]) ? '<5' : metrics[key])]);
   }
@@ -331,7 +314,7 @@ function matchingApproval(records, period, audience, currentText) {
 function renderClinic() {
   const root = $('#tab-clinic'); root.replaceChildren();
   if (cstate.scope == null) cstate.scope = 'r:' + (CV.communities.some(c => c.region === 'R01') ? 'R01' : CV.communities[0].region);
-  const P0 = PERIODS[cstate.period], ix = rows(P0.from, P0.to), M = measures(ix);
+  const P0 = PERIODS[cstate.period], M = measures(P0.from, P0.to);
 
   // controls
   const scopeSel = el('select', { 'aria-label': 'Community or region' });
@@ -396,22 +379,38 @@ function renderClinic() {
   // trends: tests, positivity, time to treatment
   const tFrom = cstate.period === 'all' ? 0 : Math.max(0, P0.to - 11), tTo = P0.to;
   const idx = []; for (let m = tFrom; m <= tTo; m++) idx.push(m);
-  const per = idx.map(m => measures(rows(m, m)));
+  const per = idx.map(m => measures(m, m));
   const labels = idx.map(m => fmtMonth(CV.months[m]) + (m === partialIdx ? '*' : ''));
   const wet = idx.map(m => [11, 12, 1, 2, 3, 4].includes(+CV.months[m].slice(5, 7)));
-  const c1 = el('div'), c2 = el('div'), c3 = el('div');
+  const c1 = el('div'), c2 = el('div'), c3 = el('div'), c4 = el('div');
+  const ratio = (a,b) => share(a,b) === '–' ? null : a/b;
+  const percent = v => Math.round(v*100)+'%';
+  const byMethod = (name, color, numerator, denominator) => ({
+    name, color, type:'line', values:per.map(x => ratio(numerator(x),denominator(x))),
+    fmt:(v,i) => percent(v) + ' (' + numerator(per[i]) + '/' + denominator(per[i]) + ')'
+  });
   chart(c1, { labels, title: 'Tests and positives', series: [
-    { name: 'Valid tests', type: 'bar', color: '#3978B8', values: per.map(x => x.valid), fmt: v => n(v) },
-    { name: 'Positive', type: 'line', color: '#7956B8', values: per.map(x => x.pos), fmt: v => n(v) }], yFmt: v => v, xEvery: Math.ceil(idx.length / 6) });
-  chart(c2, { labels, title: 'Positivity', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
-    { name: 'Positivity', type: 'line', color: '#7956B8', values: per.map(x => x.valid >= (cstate.hide ? 5 : 1) ? x.pos / x.valid : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
-  chart(c3, { labels, title: 'Same-day treatment', yMax: 1, yFmt: v => Math.round(v * 100) + '%', series: [
-    { name: 'Positive visits treated the same day', type: 'line', color: '#168678', values: per.map(x => x.pos >= (cstate.hide ? 5 : 1) ? x.sameDay / x.pos : null), fmt: v => Math.round(v * 100) + '%' }], xEvery: Math.ceil(idx.length / 6) });
-  const wetNote = wet.some(Boolean) ? 'Wet season months: November to April.' : '';
-  root.append(el('div', { class: 'card' }, el('h2', { text: 'Over time' }),
-    el('p', { class: 'sub', text: `Monthly, ${fmtMonth(CV.months[tFrom])} to ${fmtMonth(CV.months[tTo])}. ${wetNote} ${partialIdx >= tFrom && partialIdx <= tTo ? '* partial month.' : ''} Gaps mean fewer than 5 tests that month.` }),
-    el('div', { class: 'charts3' }, el('div', {}, el('h3', { text: 'Valid tests and positives' }), c1), el('div', {}, el('h3', { text: 'Positivity' }), c2),
-      el('div', {}, el('h3', { text: 'Time to treatment: positives treated the same day' }), c3))));
+    { name: 'Valid tests', type: 'bar', color: '#3978B8', values: per.map(x => hidden(x.valid) ? null : x.valid), fmt: v => n(v) },
+    { name: 'Positive', type: 'line', color: '#7956B8', values: per.map(x => hidden(x.pos) ? null : x.pos), fmt: v => n(v) }], yFmt: v => v, xEvery: Math.ceil(idx.length / 6) });
+  chart(c2, {labels, title:'Positivity by test method', yMax:1, yFmt:percent, series:[
+    byMethod('All', '#7956B8', x=>x.pos, x=>x.valid),
+    byMethod('PoCT', '#137968', x=>x.pocP, x=>x.pocN),
+    byMethod('Culture', '#c67a1c', x=>x.pos-x.pocP, x=>x.valid-x.pocN)
+  ], xEvery:Math.ceil(idx.length/6)});
+  chart(c3, {labels, title:'Same-day treatment', yMax:1, yFmt:percent,
+    series:[byMethod('Recorded on visit day', '#168678', x=>x.sameDay, x=>x.pos)], xEvery:Math.ceil(idx.length/6)});
+  const days = per.map(x => hidden(x.treated) ? null : x.medDays);
+  chart(c4, {labels, title:'Median days from visit to treatment', yMax:Math.max(1,...days),
+    series:[{name:'Median days', type:'line', color:'#3978B8',values:days,fmt:num1}], xEvery:Math.ceil(idx.length/6)});
+  const split = (name,a,b) => name + ' ' + n(a) + ' of ' + n(b) + ' (' + share(a,b) + ')';
+  root.append(el('div', { class:'card' }, el('h2',{text:'Over time'}),
+    el('p',{text:'Selected period · ' + split('PoCT',M.pocP,M.pocN) + '  ·  ' + split('Culture',M.pos-M.pocP,M.valid-M.pocN) + ' positive'}),
+    el('p',{class:'sub',text: `Monthly trends · ${fmtMonth(CV.months[tFrom])} to ${fmtMonth(CV.months[tTo])}. ${wet.some(Boolean)?'Wet season months run from November to April. ':''}${partialIdx >= tFrom && partialIdx <= tTo ? '* Partial month. ' : ''}Gaps indicate insufficient or hidden observations. Culture excludes paired checks on PoCT samples.`}),
+    el('div',{class:'charts'},
+      el('div',{},el('h3',{text:'Valid tests and positives'}),c1),
+      el('div',{},el('h3',{text:'Positivity by test method'}),c2),
+      el('div',{},el('h3',{text:'Same-day treatment among positive visits'}),c3),
+      el('div',{},el('h3',{text:'Median visit-to-treatment days among treated positives'}),c4))));
 
   // read-out, review and approval
   const text = readout(M, P0);
@@ -524,14 +523,7 @@ function renderImpact() {
   const k = mi(istate.cohort), before = [k - 3, k - 1], after = [k + 1, k + 3];
   const rolled = new Set(), waiting = new Set();
   CV.communities.forEach((c, i) => { if (!c.poct_start) return; const s = mi(c.poct_start); if (s === k) rolled.add(i); else if (s > after[1]) waiting.add(i); });
-  const stat = (set, [a, b]) => {
-    let pos = 0, same = 0, treated = 0; const days = [];
-    for (let i = 0; i < V.c.length; i++) {
-      if (!set.has(V.c[i]) || V.m[i] < a || V.m[i] > b || V.r[i] !== 3) continue;
-      pos++; if (V.tr[i] === 1) { treated++; if (V.dt[i] >= 0) days.push(V.dt[i]); if (V.dt[i] === 0) same++; }
-    }
-    return { pos, same, treated, untreated: pos - treated, rate: pos ? same / pos : null, med: median(days) };
-  };
+  const stat = cohortStats;
   const R0 = stat(rolled, before), R1 = stat(rolled, after), W0 = stat(waiting, before), W1 = stat(waiting, after);
   const pp = (x, y) => x.rate == null || y.rate == null ? null : (y.rate - x.rate) * 100;
   const dR = pp(R0, R1), dW = pp(W0, W1), did = dR == null || dW == null ? null : dR - dW;
@@ -580,7 +572,10 @@ function cohortResult(s) {
   const before = [k - 3, k - 1], after = [k + 1, k + 3], R = new Set(), W = new Set();
   CV.communities.forEach((c, i) => { if (!c.poct_start) return; const m = mi(c.poct_start); if (m === k) R.add(i); else if (m > after[1]) W.add(i); });
   if (!R.size || !W.size) return null;
-  const st = (S, [a, b]) => { let p = 0, sd = 0; for (let i = 0; i < V.c.length; i++) { if (!S.has(V.c[i]) || V.m[i] < a || V.m[i] > b || V.r[i] !== 3) continue; p++; if (V.tr[i] === 1 && V.dt[i] === 0) sd++; } return { p, sd, r: p ? sd / p : null }; };
+  const st = (group, period) => {
+    const {pos, rate} = cohortStats(group,period);
+    return {p:pos, r:rate};
+  };
   const r0 = st(R, before), r1 = st(R, after), w0 = st(W, before), w1 = st(W, after);
   if (r0.r == null || r1.r == null || w0.r == null || w1.r == null) return null;
   const dR = (r1.r - r0.r) * 100, dW = (w1.r - w0.r) * 100;
@@ -862,7 +857,7 @@ function renderBurden() {
   root.append(el('div', { class: 'card' }, el('div', { class: 'row', style: 'margin-bottom:6px' }, el('span', { class: 'tag', text: 'Experimental' }), el('h2', { text: 'Strep A and later ARF, by region and month', style: 'margin:0' })),
     el('p', { class: 'sub', text: `Only ${A.linked_to_gas_visit} of ${A.arf_episodes.toLocaleString()} ARF episodes link to a Strep A visit, so a person-level link cannot be modelled. At region-month level (${A.region_months} region-months, region and season held fixed), ARF counts track how many tests were done about as well as how many were positive, and do not track the share positive. That pattern points to shared drivers of volume, not to a measurable infection-to-ARF effect. Nine tests were run, so one or two small p-values are expected by chance.` }),
     el('div', { class: 'scroll' }, t3),
-    el('div', { class: 'note', text: `A reporting change in the ARF register shows the same trap this system is built for. When notification started in ${rc.year} in ${rc.regions.length} regions, recorded ARF there went from ${rc.affected[0]} to ${rc.affected[1]} over three years (x${rc.affected_ratio}), against x${rc.other_ratio} elsewhere. More recorded cases, from better recording.` })));
+    el('div', { class: 'note', text: `A reporting change in the ARF register shows the same trap this system is built for. When notification started in ${rc.year} in ${rc.regions.length} regions, recorded ARF there went from ${rc.affected[0]} to ${rc.affected[1]} over three years (x${rc.affected_ratio}), against x${rc.other_ratio} elsewhere. Changes in reporting can affect case counts.` })));
   const lim = ['The data is synthetic. Every number here describes the generator, not a real place.', 'True infection burden is not identifiable. Only positivity among people tested and a floor on detected infections are.', 'Sensitivity and lead time are simulated. The simulation assumes an outbreak raises the odds of a positive test; real outbreaks may look different.', 'A single community tests too few people for timely detection at current rates. Region-level pooling assumes neighbouring communities move together.', 'No environmental data. The seasonal pattern is calendar only.', 'Positivity is among people who presented with a suspected infection. It is not prevalence in the community.', 'Statuses are prompts for human review. The system does not diagnose, triage or recommend treatment, and does not score or rank communities.', 'Community-level views belong with the community-controlled health service and the public health unit. Counts under 5 are hidden by default.'];
   const ul = el('ul'); lim.forEach(s => ul.append(el('li', { text: s })));
   root.append(el('div', { class: 'card' }, el('h2', { text: 'Limits' }), ul));
