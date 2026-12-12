@@ -437,7 +437,7 @@ const STATUS = [
   { label: 'More testing, positivity stable', icon: '+', color: 'var(--st-testing)' },
   { label: 'Insufficient surveillance coverage', icon: '?', color: 'var(--st-insufficient)' },
   { label: 'Increasing observed burden', icon: '↗', color: 'var(--st-increasing)' },
-  { label: 'Unusual positivity, review', icon: '!', color: 'var(--st-outbreak)' },
+  { label: 'Potential outbreak', icon: '!', color: 'var(--st-outbreak)' },
 ];
 /* Each status has its own shape as well as its own colour and icon, so it never rests on colour alone:
    circle, rounded square, hollow ring, triangle, diamond. The same glyph is used on the map, in lists and in the text. */
@@ -1490,12 +1490,12 @@ function renderEvaluation(root) {
   root.append(el('div', { class: 'stat' },
     tile(`${pct(surge.count_cusum.signal)} → ${(100 * surge.two_channel.signal).toFixed(1)}%`, 'Simulated false outbreak alarms during a testing surge', 'Count CUSUM vs two-channel · ' + (state.evalLevel === 'region' ? 'whole region' : 'single community')),
     tile(pct(rrow('testing_surge').labels['More testing, positivity stable']), 'Testing surges correctly labelled as more testing', 'Region level'),
-    tile(`${pct(rrow('outbreak_more').two_channel.signal)} in ${rrow('outbreak_more').two_channel.median_delay_weeks} wk`, 'Region-wide doubling flagged for review', 'Within 12 weeks; median weeks to signal'),
+    tile(`${pct(rrow('outbreak_more').two_channel.signal)} in ${rrow('outbreak_more').two_channel.median_delay_weeks} wk`, 'Region-wide doubling flagged as potential outbreak', 'Within 12 weeks; median weeks to signal'),
     tile(pct(row('outbreak_flat').two_channel.signal), 'Same doubling flagged in a single community', 'Current testing rate is too low. See the table below.')));
   const lvl = el('div', { class: 'seg' });
   [['community', 'Single community'], ['region', 'Whole region']].forEach(([k, lb]) => { const b = el('button', { type: 'button', 'aria-pressed': String(state.evalLevel === k), text: lb }); b.onclick = () => { state.evalLevel = k; renderMethods(); }; lvl.append(b); });
   const tb = el('table');
-  tb.append(el('tr', {}, el('th', { text: 'Scenario (12 weeks)' }), el('th', { class: 'n', text: 'Count rule alarms' }), el('th', { class: 'n', text: 'Count CUSUM alarms' }), el('th', { class: 'n', text: 'Two-channel review signal' }), el('th', { class: 'n', text: 'Median weeks to signal' }), el('th', { class: 'n', text: 'Two-channel: watch level reached' }), el('th', { class: 'n', text: 'Labelled more testing' }), el('th', { class: 'n', text: 'Labelled insufficient coverage' })));
+  tb.append(el('tr', {}, el('th', { text: 'Scenario (12 weeks)' }), el('th', { class: 'n', text: 'Count rule alarms' }), el('th', { class: 'n', text: 'Count CUSUM alarms' }), el('th', { class: 'n', text: 'Two-channel: potential outbreak' }), el('th', { class: 'n', text: 'Median weeks to signal' }), el('th', { class: 'n', text: 'Two-channel: watch level reached' }), el('th', { class: 'n', text: 'Labelled more testing' }), el('th', { class: 'n', text: 'Labelled insufficient coverage' })));
   E[state.evalLevel].rows.forEach(r => tb.append(el('tr', {}, el('td', {}, el('div', { text: r.label }), el('div', { class: 'sub', text: r.note })),
     el('td', { class: 'n', text: pct(r.count_threshold.signal) }), el('td', { class: 'n', text: pct(r.count_cusum.signal) }), el('td', { class: 'n', text: pct(r.two_channel.signal) }),
     el('td', { class: 'n', text: r.two_channel.signal >= 0.1 ? (r.two_channel.median_delay_weeks ?? '–') : '–' }), el('td', { class: 'n', text: pct(r.labels['Increasing observed burden']) }),
@@ -1530,7 +1530,7 @@ function renderEvaluation(root) {
     el('details', {}, el('summary', { text: 'Full table' }), el('div', { class: 'scroll' }, pg))));
   const R = E.real, rt = el('table');
   rt.append(el('tr', {}, el('th', { text: `Real data, ${R.weeks} monitored weeks, ${DATA.meta.communities} communities` }), el('th', { class: 'n', text: 'Communities that signalled' }), el('th', { class: 'n', text: 'Expected by chance' })));
-  [['Unusual positivity, review', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]].forEach(([a, b, c]) => rt.append(el('tr', {}, el('td', { text: a }), el('td', { class: 'n', text: b }), el('td', { class: 'n', text: c }))));
+  [['Potential outbreak', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]].forEach(([a, b, c]) => rt.append(el('tr', {}, el('td', { text: a }), el('td', { class: 'n', text: b }), el('td', { class: 'n', text: c }))));
   root.append(el('div', { class: 'card' }, el('h2', { text: 'False signals on the real data' }),
     el('p', { class: 'sub', text: `Positivity in the provided data is statistically constant (chi-square per degree of freedom ${DATA.baseline.homogeneity['community-month'].chi2_per_df} over community-months), so every signal in it is a false signal. The baseline was learned on ${fmtDate(DATA.meta.train[0])} to ${fmtDate(DATA.meta.train[1])} and never saw the monitored weeks.` }), rt));
   const ft = el('table');

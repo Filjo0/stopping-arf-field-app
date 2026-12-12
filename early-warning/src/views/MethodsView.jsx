@@ -86,7 +86,7 @@ function Evaluation({ ui, setUi, onOpenScenario }) {
         <h2>False signals on the real data</h2>
         <p className="sub">Positivity in the provided data is statistically constant (chi-square per degree of freedom {DATA.baseline.homogeneity['community-month'].chi2_per_df} over community-months), so every signal in it is a false signal. The baseline was learned on {fmtDate(META.train[0])} to {fmtDate(META.train[1])} and never saw the monitored weeks.</p>
         <Table head={[[`Real data, ${R.weeks} monitored weeks, ${META.communities} communities`], ['Communities that signalled', 1], ['Expected by chance', 1]]}
-          rows={[['Unusual positivity, review', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]]} />
+          rows={[['Potential outbreak', R.outbreak, R.expected_false_per_channel], ['More testing, positivity stable', R.testing, '≤ ' + R.expected_false_per_channel], ['Insufficient surveillance coverage', R.insufficient, R.expected_false_per_channel], ['Increasing observed burden (watch level)', R.increasing, '≥ ' + R.expected_watch]]} />
       </div>
       <div className="card">
         <h2>Forecast accuracy on real data: monthly positives per community</h2>
