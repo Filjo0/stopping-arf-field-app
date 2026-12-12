@@ -12,7 +12,7 @@ We build a partner app for field teams doing Strep A testing in remote communiti
 | Where | Curtin Bentley, Library Building 105, Room 105.434A |
 | When | Teams form 10:05 · build through lunch · demos from 15:20 · awards 16:45 |
 | Challenge | Field teams test for Strep A in remote communities. "Your challenge: build the partner app to that work" (challenge video). Full brief on the day. |
-| Given on the day | Synthetic dataset (no real patient data), a problem framing, AI tools |
+| Given on the day | Synthetic dataset (no real patient data; in our repo under strep-a-synthetic/), a problem framing, AI tools |
 | Must bring | Laptop + paid AI subscription (mandatory), charger, water bottle |
 | Prizes | People's Choice (audience vote) · Judges' Choice: entrepreneurship coaching, grant help, "the app, for real" |
 | Judges | Prof Ray Mahoney (CSIRO and UQ, trial lead, also mentors in the room) · Mario D'Orazio (Chair, Heart Foundation) · Alex Jenkins (WA Data Science Innovation Hub) · Lindsey Duncan (Interfuze) |
@@ -58,9 +58,9 @@ An offline-first field app that links each sore's Liat result to its later cultu
 3. **Swab:** scan a pre-printed barcode **pair** (PoC swab + culture swab) and record the lesion details using SAVAC terms.
 4. **Rapid result:** Positive / Negative / Invalid → retest once. Coded values only, with a camera read of the Liat screen.
 5. **Ship:** the culture swab goes into a courier manifest with timestamps (chain of custody).
-6. **Match:** import the lab culture CSV with a dry run and error report. Each pair becomes agree+, agree−, disagree, invalid or culture missing.
+6. **Match:** import the analyser's HL7 messages and the lab culture results with a dry run and error report. Each pair becomes agree+, agree−, disagree, invalid or culture missing.
 7. **Act:** a follow-up worklist (positive and not yet treated, culture overdue, did not attend), a QA panel, and a community summary.
-8. **Release:** a supervisor approves the pairs, then they go to the trial dataset (e.g. REDCap API) and the clinic record. Audit log throughout.
+8. **Release:** a supervisor approves the pairs, then they go to the trial dataset (export file for the demo; REDCap API later) and the clinic record. Audit log throughout.
 
 ## Feature plan and demo
 
@@ -195,6 +195,32 @@ The data is the ASSNC school echo-screening programme for RHD. It's on data.gouv
 - Mixed coding (1 vs 1.0) from two entry paths.
 - The confirmation date is recorded for only 99 children, so turnaround can't be tracked (median 26 days).
 
+## Evidence: hackathon synthetic dataset
+
+The organisers' dataset (Interfuze, CC BY-NC 4.0) is in our repo under [strep-a-synthetic/](../strep-a-synthetic/). Notes: [SYNTHETIC_DATA_NOTES.md](SYNTHETIC_DATA_NOTES.md). Fallback download: [ZIP](https://hackathon.perthai.org/data/strep-a-synthetic.zip). Everything is made up; never use it to describe real places.
+
+- **Strep A program (2023–2025):** 12,567 visits, 11,509 tests (5,922 point-of-care, 5,587 culture), 6,200 analyser runs, also given as raw HL7 v2.5 messages.
+- **ARF/RHD register:** 10,394 patients, 7,702 ARF episodes, 7,441 RHD diagnoses, 568,433 scheduled BPG doses.
+- **Pairing:** each point-of-care test row carries its `lab_culture_result`. HL7 messages join to visits by `sample_id` (`S003940` → `V003940`). Final result = `result_2_if_repeat` if present, else `result_1`.
+
+| Finding | Number |
+| --- | --- |
+| Result turnaround, point-of-care vs culture | median 0.7 h vs 84 h |
+| Days from positive result to treatment | same day (median) vs 4 days |
+| Positive but never treated | 503 (187 point-of-care, 316 culture) |
+| Referred but follow-up not completed | 1,186 of 3,885 (31%) |
+| Point-of-care swabs also cultured | 1,833, with 57 disagreeing pairs |
+| Tests with no valid result even after a repeat | 30 |
+| Scheduled BPG doses missed | 43% (14% more given late) |
+
+**What to demo with it:**
+
+- **HL7 import with a dry run:** parse the analyser messages, match them to visits, and show repeats, aborted runs and unmatched messages before committing.
+- **Swab-pair review:** point-of-care result next to culture, with disagreeing pairs flagged for a person to review.
+- **Follow-up worklist:** untreated positives, open referrals and failed tests with no repeat.
+
+**Organisers' resources:** [Prompt pack](https://hackathon.perthai.org/prompts.html) · [AIHW ARF and RHD figures](https://www.aihw.gov.au/reports/indigenous-australians/arf-rhd) · [Australian ARF and RHD guideline (Menzies)](https://www.menzies.edu.au/page/Resources/The_Australian_guideline_for_prevention_diagnosis_and_management_of_acute_rheumatic_fever_and_rheumatic_heart_disease)
+
 ## Precedents by country
 
 Registers and screening programmes exist in several countries, but none pairs a rapid skin-swab result with its culture result. That pairing is our gap.
@@ -242,6 +268,8 @@ Use existing international definitions for every field so trial data is comparab
 
 ## Governance, remote realities and pitfalls
 
+**Organisers' ground rules:** synthetic data only, so no real patient, community or personal data in any tool. No diagnosing or triaging patients, and no scoring or ranking communities. Community summaries describe one community's workload; they never compare communities.
+
 Indigenous data sovereignty and offline use are design requirements, not a closing slide.
 
 **Indigenous data sovereignty:**
@@ -283,7 +311,7 @@ Spend the first hour understanding the brief and data, build for about 4 hours, 
 **Before Saturday:**
 
 - [ ] Email hello@perthai.org about pre-build rules and early dataset access
-- [ ] Open the synthetic dataset as soon as it's released and note its columns
+- [x] Open the synthetic dataset as soon as it's released and note its columns
 - [ ] Agree the stack, repo and hosting, and check AI subscriptions on both laptops
 - [ ] Sketch the screens: session list, capture, import wizard, pair dashboard, QA, community view
 - [ ] Print or prepare sample barcode swab-pair labels as a demo prop
@@ -294,7 +322,7 @@ Spend the first hour understanding the brief and data, build for about 4 hours, 
 - **Protocol:** one or two swabs per lesion? Which lab and culture method for the reference? Can the Liat skin result guide treatment during the trial? Is it a teletrial?
 - **Systems:** is REDCap the system of record? Which clinic record systems do Apunipima and Mulungu use? How are Liat results exported today (HL7, printout, manual)?
 - **Governance:** who owns the data? What community-level reporting do the ACCHOs want?
-- **Dataset:** what does the synthetic dataset represent, and what is the pairing key between Liat and culture?
+- **Dataset:** answered. It's synthetic program and register data; each point-of-care test row carries its `lab_culture_result`, and HL7 messages join to visits by `sample_id`. See [Evidence: hackathon synthetic dataset](#evidence-hackathon-synthetic-dataset).
 - **Judging:** what would make an app worth taking further?
 
 ## Sources
