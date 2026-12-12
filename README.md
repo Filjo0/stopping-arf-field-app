@@ -6,7 +6,11 @@ The app links each skin-sore swab's rapid Roche cobas Liat result to its lab cul
 
 ## Status
 
-Empty until the challenge brief is released on the day.
+The map-first **Fieldwork** prototype is available in [app/](app/README.md). It includes state/community drill-down, testing trends, person histories, and simulated result import.
+
+From the repo root, build with `npm.cmd --prefix app install` and `npm.cmd --prefix app run build`, then run `uv run --with-requirements app/requirements.txt python app/server.py`. Open **http://127.0.0.1:8765**. Use `npm` instead of `npm.cmd` outside Windows.
+
+This is a local synthetic-data demonstration, not an authenticated clinical system. It does not diagnose, triage, or predict individual disease risk.
 
 ## Team plan
 
